@@ -57,6 +57,15 @@
       const s = JSON.parse(localStorage.getItem(KEY));
       if (s && Array.isArray(s.tasks)) return { ...fresh(), ...s };
     } catch (e) { /* fall through */ }
+    // First time on this phone: bring over tasks and mascot from Little Tasks, if it was used here.
+    try {
+      const old = JSON.parse(localStorage.getItem('little-tasks-v1'));
+      if (old && Array.isArray(old.tasks)) {
+        return { ...fresh(), tasks: old.tasks, wilted: !!old.wilted,
+          mascot: MASCOTS[old.mascot] ? old.mascot : 'sprout',
+          lastDate: /^\d{4}-\d{2}-\d{2}$/.test(old.lastDate) ? old.lastDate : dayKey() };
+      }
+    } catch (e) { /* fall through */ }
     return fresh();
   }
 
