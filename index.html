@@ -3,102 +3,253 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- Privacy lock: the page may only load its own files. No outside servers, no trackers, no fonts from the web. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <!-- Privacy lock: the page only loads its own files. Photos and videos stay on the phone. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#f6efe6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1c1a22" media="(prefers-color-scheme: dark)">
-  <title>Little Tasks</title>
+  <meta name="theme-color" content="#fdf1ea">
+  <title>Dayzy</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
-  <!-- iPhone: home screen icon, name, and full-screen look -->
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Tasks">
+  <meta name="apple-mobile-web-app-title" content="Dayzy">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">dayzy<span class="logo-dot">✿</span></span>
+      <span class="date" id="today"></span>
+    </div>
+    <div class="top-btns">
+      <button type="button" class="round" id="themeBtn" aria-label="Change theme">🌓</button>
+      <button type="button" class="round" id="settingsBtn" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
   <main class="wrap">
-    <header class="top">
-      <div>
-        <p class="date" id="today"></p>
-        <p class="reset" id="countdown"></p>
-      </div>
-    </header>
+    <!-- ===== TODAY ===== -->
+    <section class="tab" id="tab-today">
+      <div class="bday-banner" id="bdayBanner" hidden>🎂 Happy birthday!! Today’s page has a little something for you.</div>
 
-    <section class="mascot-card" aria-live="polite">
-      <button class="mascot" id="mascot" type="button" aria-label="Tap the mascot">
-        <span class="face" id="mascotFace"></span>
-        <span class="badge" id="mascotBadge" aria-hidden="true"></span>
-        <span class="zzz" id="mascotZzz" aria-hidden="true" hidden>💤</span>
-      </button>
-      <div class="bubble">
-        <p class="mascot-name" id="mascotName"></p>
-        <p class="mascot-line" id="mascotLine"></p>
-        <div class="pet-stats"><span id="petHearts"></span><span id="petXp"></span></div>
-        <div class="bar xp" aria-hidden="true" title="Level progress"><span id="xpFill"></span></div>
-        <div class="bar" aria-hidden="true" title="Today's progress"><span id="barFill"></span></div>
-      </div>
-      <div class="confetti" id="confetti" aria-hidden="true"></div>
+      <section class="mascot-card" aria-live="polite">
+        <button class="mascot" id="mascot" type="button" aria-label="Tap the mascot"></button>
+        <div class="bubble">
+          <p class="mascot-name" id="mascotName"></p>
+          <p class="mascot-line" id="mascotLine"></p>
+          <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
+        </div>
+      </section>
+
+      <section class="card vibe-check">
+        <h2>how’s the vibe today?</h2>
+        <div class="mood-row" id="todayMoods"></div>
+      </section>
+
+      <button type="button" class="big-btn" id="writeTodayBtn">📖 Open today’s page</button>
+
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="taskInput" type="text" maxlength="200" placeholder="Add a task…" aria-label="New task" required>
+        <div class="kind" role="radiogroup" aria-label="Task type">
+          <label><input type="radio" name="kind" value="daily" checked><span>🔁 Daily</span></label>
+          <label><input type="radio" name="kind" value="once"><span>📌 To-do</span></label>
+        </div>
+        <button type="submit" class="add-btn">Add</button>
+      </form>
+      <p class="reset" id="countdown"></p>
+
+      <section class="list-section">
+        <h2>🔁 Daily <small>untick themselves at 12 midnight</small></h2>
+        <ul class="list" id="dailyList"></ul>
+        <p class="empty" id="dailyEmpty">No daily tasks yet. Things like “drink water” or “read 10 pages”.</p>
+      </section>
+
+      <section class="list-section">
+        <h2>📌 To-do <small>stay until you tick them</small></h2>
+        <ul class="list" id="onceList"></ul>
+        <p class="empty" id="onceEmpty">Nothing here. One-time things go here.</p>
+      </section>
     </section>
 
-    <form class="add" id="addForm" autocomplete="off">
-      <input id="taskInput" type="text" maxlength="200" placeholder="Add a task…" aria-label="New task" required>
-      <div class="kind" role="radiogroup" aria-label="Task type">
-        <label><input type="radio" name="kind" value="daily" checked><span>🔁 Daily</span></label>
-        <label><input type="radio" name="kind" value="once"><span>📌 To-do</span></label>
+    <!-- ===== JOURNAL ===== -->
+    <section class="tab" id="tab-journal" hidden>
+      <div class="month-card" id="monthCard">
+        <div class="decor" id="monthDecor" aria-hidden="true"></div>
+        <div class="month-head">
+          <button type="button" class="round" id="prevMonth" aria-label="Previous month">‹</button>
+          <h2 id="monthTitle"></h2>
+          <button type="button" class="round" id="nextMonth" aria-label="Next month">›</button>
+        </div>
+        <p class="quote" id="monthQuote"></p>
       </div>
-      <button type="submit" class="add-btn">Add</button>
-    </form>
-
-    <section class="list-section">
-      <h2>🔁 Daily <small>untick themselves at 12 midnight</small></h2>
-      <ul class="list" id="dailyList"></ul>
-      <p class="empty" id="dailyEmpty">No daily tasks yet. Things like “drink water” or “read 10 pages”.</p>
+      <div class="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      <div class="cal" id="calGrid"></div>
+      <p class="hint center">Tap a day to open its page ✍️</p>
     </section>
 
-    <section class="list-section">
-      <h2>📌 To-do <small>stay until you tick them</small></h2>
-      <ul class="list" id="onceList"></ul>
-      <p class="empty" id="onceEmpty">Nothing here. One-time things go here.</p>
+    <!-- ===== VIBES ===== -->
+    <section class="tab" id="tab-vibes" hidden>
+      <div class="month-head plain">
+        <button type="button" class="round" id="vPrevMonth" aria-label="Previous month">‹</button>
+        <h2 id="vMonthTitle"></h2>
+        <button type="button" class="round" id="vNextMonth" aria-label="Next month">›</button>
+      </div>
+      <section class="card">
+        <h2>mood pixels</h2>
+        <div class="pixels" id="pixels"></div>
+        <p class="hint" id="pixelHint"></p>
+      </section>
+      <section class="card">
+        <h2>this month you felt…</h2>
+        <div class="mood-bars" id="moodBars"></div>
+      </section>
+      <section class="card stats" id="stats"></section>
     </section>
 
-    <details class="settings">
-      <summary>⚙️ Settings &amp; help</summary>
-
-      <h3>Choose a mascot</h3>
-      <div class="mascot-picker" id="mascotPicker"></div>
-
-      <h3>Backup</h3>
-      <p class="hint">Your tasks live only on this phone. If you clear Chrome's data, they're gone. Save a backup file now and then.</p>
-      <div class="row">
-        <button type="button" id="exportBtn">⬇️ Save backup</button>
-        <label class="file-btn">⬆️ Restore backup<input type="file" id="importInput" accept="application/json,.json" hidden></label>
-      </div>
-
-      <h3>How it works</h3>
-      <ul class="help">
-        <li><b>Daily</b> tasks untick themselves after 12 midnight.</li>
-        <li>Tap <b>🔒</b> on a daily task to keep it as it is tonight. It skips one reset, then goes back to normal.</li>
-        <li><b>🔥</b> is your streak: how many days in a row you finished that task.</li>
-        <li>Your mascot is like a little pet. Each ticked task gives it <b>XP</b> to level up and grow (Baby → Kid → Buddy → Hero → Legend). The <b>❤️</b> hearts are its happiness: missed daily tasks make it sad.</li>
-        <li>The mascot you pick becomes your <b>home screen icon</b>. Your phone can take up to a day to switch it.</li>
-        <li>Press and hold the app icon for quick “Add task” shortcuts.</li>
-        <li><b>To-do</b> tasks stay until you tick them. Ticked ones get cleared away after midnight.</li>
-        <li>Nothing ever leaves your phone. The app has no internet features at all.</li>
-      </ul>
-      <button type="button" class="danger" id="wipeBtn">Delete everything</button>
-    </details>
+    <!-- ===== MEMORY MAP (phase 2) ===== -->
+    <section class="tab" id="tab-map" hidden>
+      <section class="card soon">
+        <div class="fake-map" aria-hidden="true">
+          <span class="pin" style="left:22%;top:30%">📍</span>
+          <span class="pin" style="left:62%;top:22%">📍</span>
+          <span class="pin" style="left:45%;top:62%">📍</span>
+          <span class="pin" style="left:78%;top:70%">📍</span>
+        </div>
+        <h2>memory map 🗺️ <span class="tag">coming soon</span></h2>
+        <p>Pin a memory to a real place. Tap the pin to see the street in 360° with your memory floating in a little window.</p>
+        <ul class="help">
+          <li>👯 Share pins with your group chat</li>
+          <li>💬 Chat with your group right here</li>
+          <li>🔒 Your journal and to-dos always stay private. Only the pins <b>you</b> choose get shared.</li>
+        </ul>
+      </section>
+    </section>
   </main>
+
+  <nav class="tabbar" aria-label="Sections">
+    <button type="button" data-tab="today" aria-current="page"><span>🏠</span>Today</button>
+    <button type="button" data-tab="journal"><span>📖</span>Journal</button>
+    <button type="button" data-tab="vibes"><span>🌈</span>Vibes</button>
+    <button type="button" data-tab="map"><span>🗺️</span>Map</button>
+  </nav>
+
+  <!-- ===== DAY PAGE (the book) ===== -->
+  <div class="sheet" id="pageSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="pageClose" aria-label="Close">✕</button>
+      <button type="button" class="round" id="pagePrev" aria-label="Previous day">‹</button>
+      <h2 id="pageDate"></h2>
+      <button type="button" class="round" id="pageNext" aria-label="Next day">›</button>
+    </div>
+    <div class="book-scroll">
+      <article class="paper" id="paper">
+        <div class="bday-note" id="bdayNote" hidden>
+          <span class="cake">🎂</span>
+          <p><b>Happy birthday!</b><br>Another lap around the sun. Make a wish, then write it here so future-you remembers.</p>
+        </div>
+        <div class="mood-row small" id="pageMoods"></div>
+        <textarea id="pageText" placeholder="dear diary…" aria-label="Journal entry"></textarea>
+        <div class="media" id="pageMedia"></div>
+        <div class="sticker-layer" id="stickerLayer"></div>
+      </article>
+    </div>
+    <div class="tray" id="tray" hidden>
+      <div class="tray-head"><b>stickers</b><span class="hint">tap to add · drag to move · tap a sticker to edit</span></div>
+      <div class="tray-grid" id="trayGrid"></div>
+    </div>
+    <div class="tools">
+      <button type="button" id="stickerBtn"><span>🌸</span>Stickers</button>
+      <label class="tool-label"><span>📷</span>Photo<input type="file" id="photoInput" accept="image/*" hidden></label>
+      <button type="button" id="videoBtn"><span>🎥</span>Video</button>
+      <button type="button" id="popBtn"><span>🎉</span>Pop!</button>
+    </div>
+  </div>
+
+  <!-- ===== VIDEO RECORDER ===== -->
+  <div class="recorder" id="recorder" hidden>
+    <canvas id="recCanvas"></canvas>
+    <div class="face-guide" id="faceGuide" hidden></div>
+    <div class="rec-top">
+      <button type="button" class="round dark" id="recClose" aria-label="Close camera">✕</button>
+      <span class="rec-time" id="recTime" hidden>● 0:00</span>
+      <button type="button" class="round dark" id="recFlip" aria-label="Switch camera">🔄</button>
+    </div>
+    <p class="rec-msg" id="recMsg">Starting camera…</p>
+    <div class="rec-bottom">
+      <div class="filters" id="filters"></div>
+      <div class="rec-controls">
+        <span class="spacer"></span>
+        <button type="button" class="rec-btn" id="recBtn" aria-label="Start recording"><span></span></button>
+        <button type="button" class="round big" id="celebrateBtn" aria-label="Celebrate">🎉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS ===== -->
+  <div class="sheet" id="settingsSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="settingsClose" aria-label="Close">✕</button>
+      <h2>settings</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="settings-body">
+      <section class="card">
+        <h3>🎨 Look</h3>
+        <div class="seg" id="themeSeg" role="radiogroup" aria-label="Theme">
+          <button type="button" data-v="auto">🌓 Auto</button>
+          <button type="button" data-v="light">☀️ Light</button>
+          <button type="button" data-v="dark">🌙 Dark</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>🎂 Your birthday</h3>
+        <p class="hint">We’ll put a cake and a note on your birthday in the calendar. Only saved on this phone.</p>
+        <div class="row">
+          <select id="bdayMonth" aria-label="Birthday month"></select>
+          <select id="bdayDay" aria-label="Birthday day"></select>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>🧸 Choose a mascot</h3>
+        <div class="mascot-picker" id="mascotPicker"></div>
+        <p class="hint soon-line">✨ Custom mascots made just for you: coming soon</p>
+      </section>
+
+      <section class="card">
+        <h3>💾 Backup</h3>
+        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods and stickers. Photos and videos aren’t in it yet.</p>
+        <div class="row">
+          <button type="button" id="exportBtn">⬇️ Save backup</button>
+          <label class="file-btn">⬆️ Restore<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>How it works</h3>
+        <ul class="help">
+          <li><b>Daily</b> tasks untick themselves after midnight. <b>🔒</b> skips one reset. <b>🔥</b> is your streak.</li>
+          <li><b>Journal</b>: every day is a page. Write, add a mood, stickers, photos and video diaries.</li>
+          <li><b>🎉 Pop!</b> while recording drops confetti into your video.</li>
+          <li>Your journal and to-dos are private. Nothing leaves your phone.</li>
+        </ul>
+        <button type="button" class="danger" id="wipeBtn">Delete everything</button>
+      </section>
+    </div>
+  </div>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
 
   <div class="toast" id="toast" role="status" hidden>
     <span id="toastText"></span>
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
+  <script src="mascots.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
