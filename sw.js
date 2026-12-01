@@ -1,7 +1,8 @@
 // Offline helper: keeps a copy of the app's own files so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files.
-const CACHE = 'dayzy-v3';
-const FILES = ['./', 'index.html', 'style.css?v=2', 'app.js?v=2', 'mascots.js?v=2', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// Links that open other sites (Spotify, YouTube, Google) are normal links and are not touched here.
+const CACHE = 'dayzy-v4';
+const FILES = ['./', 'index.html', 'style.css?v=3', 'app.js?v=3', 'mascots.js?v=3', 'vault.js?v=3', 'data.js?v=3', 'create.js?v=3', 'social.js?v=3', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="Dayzy">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="top">
@@ -31,8 +31,28 @@
   </header>
 
   <main class="wrap">
+   <!-- ===================== ME (private) ===================== -->
+   <section class="tab" id="tab-me">
+    <section class="lock-card" id="meLock" hidden>
+      <div class="lock-ico" aria-hidden="true">🔒</div>
+      <h2>Me is locked</h2>
+      <p class="hint" id="lockHint"></p>
+      <button type="button" class="big-btn" id="unlockBtn">Unlock</button>
+      <div class="pin-box" id="lockPad" hidden></div>
+      <p class="hint small-print">Your journal, tasks, cycle, photos and videos are scrambled on this phone until you unlock.</p>
+    </section>
+
+    <div id="meBody">
+    <nav class="subnav" id="meNav" aria-label="Me sections">
+      <button type="button" data-sub="today" aria-current="page">🏠 Today</button>
+      <button type="button" data-sub="journal">📖 Journal</button>
+      <button type="button" data-sub="vibes">🌈 Vibes</button>
+      <button type="button" data-sub="cycle">🌸 Cycle</button>
+      <button type="button" data-sub="create">🎨 Create</button>
+    </nav>
+
     <!-- ===== TODAY ===== -->
-    <section class="tab" id="tab-today">
+    <section class="sub" id="sub-today">
       <div class="bday-banner" id="bdayBanner" hidden>🎂 Happy birthday!! Today’s page has a little something for you.</div>
 
       <section class="mascot-card" aria-live="polite">
@@ -75,7 +95,7 @@
     </section>
 
     <!-- ===== JOURNAL ===== -->
-    <section class="tab" id="tab-journal" hidden>
+    <section class="sub" id="sub-journal" hidden>
       <div class="month-card" id="monthCard">
         <div class="decor" id="monthDecor" aria-hidden="true"></div>
         <div class="month-head">
@@ -91,7 +111,7 @@
     </section>
 
     <!-- ===== VIBES ===== -->
-    <section class="tab" id="tab-vibes" hidden>
+    <section class="sub" id="sub-vibes" hidden>
       <div class="month-head plain">
         <button type="button" class="round" id="vPrevMonth" aria-label="Previous month">‹</button>
         <h2 id="vMonthTitle"></h2>
@@ -109,31 +129,82 @@
       <section class="card stats" id="stats"></section>
     </section>
 
-    <!-- ===== MEMORY MAP (phase 2) ===== -->
-    <section class="tab" id="tab-map" hidden>
-      <section class="card soon">
-        <div class="fake-map" aria-hidden="true">
-          <span class="pin" style="left:22%;top:30%">📍</span>
-          <span class="pin" style="left:62%;top:22%">📍</span>
-          <span class="pin" style="left:45%;top:62%">📍</span>
-          <span class="pin" style="left:78%;top:70%">📍</span>
+    <!-- ===== CYCLE ===== -->
+    <section class="sub" id="sub-cycle" hidden>
+      <section class="card cyc-top">
+        <div class="cyc-ring" id="cycRing"><div><b id="cycBig"></b></div></div>
+        <div class="cyc-info">
+          <h2 id="cycLine"></h2>
+          <p class="hint" id="cycSub"></p>
+          <button type="button" class="pill-btn" id="cycQuick"></button>
         </div>
-        <h2>memory map 🗺️ <span class="tag">coming soon</span></h2>
-        <p>Pin a memory to a real place. Tap the pin to see the street in 360° with your memory floating in a little window.</p>
-        <ul class="help">
-          <li>👯 Share pins with your group chat</li>
-          <li>💬 Chat with your group right here</li>
-          <li>🔒 Your journal and to-dos always stay private. Only the pins <b>you</b> choose get shared.</li>
-        </ul>
+      </section>
+
+      <section class="card">
+        <div class="month-head plain small">
+          <button type="button" class="round" id="cycPrev" aria-label="Previous month">‹</button>
+          <h2 id="cycMonth"></h2>
+          <button type="button" class="round" id="cycNext" aria-label="Next month">›</button>
+        </div>
+        <div class="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div class="cal cyc-cal" id="cycGrid"></div>
+        <div class="cyc-legend">
+          <span><i class="lg period"></i>period</span><span><i class="lg pred"></i>predicted</span>
+          <span id="cycLegendFert"><i class="lg fert"></i>fertile (estimate)</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="cycDayTitle">Today</h2>
+        <div class="row cyc-actions" id="cycActions"></div>
+        <h3 class="mini">Flow</h3>
+        <div class="chips" id="cycFlow"></div>
+        <h3 class="mini">How’s your body?</h3>
+        <div class="chips" id="cycSx"></div>
+      </section>
+
+      <section class="card">
+        <h2>history</h2>
+        <p class="hint" id="cycAvg"></p>
+        <ul class="cyc-hist" id="cycHist"></ul>
+        <p class="empty" id="cycHistEmpty">No periods logged yet.</p>
+      </section>
+
+      <section class="card">
+        <h2>cycle settings</h2>
+        <div class="form-grid">
+          <label>Usual cycle length <select id="cycLen"></select></label>
+          <label>Usual period length <select id="cycPlen"></select></label>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cycFertile"> Show fertile window (estimate)</label>
+        <p class="hint">Predictions are estimates from your own past cycles. Don’t use them as birth control. Talk to a doctor if something feels off. Cycle data stays on this phone only and is never shared.</p>
       </section>
     </section>
+
+    <!-- ===== CREATE (collage, magazine, posters) ===== -->
+    <section class="sub" id="sub-create" hidden></section>
+    </div>
+   </section>
+
+   <!-- ===================== FOR YOU ===================== -->
+   <section class="tab" id="tab-foryou" hidden></section>
+
+   <!-- ===================== STYLE ===================== -->
+   <section class="tab" id="tab-style" hidden></section>
+
+   <!-- ===================== EXPLORE ===================== -->
+   <section class="tab" id="tab-explore" hidden></section>
+
+   <!-- ===================== FRIENDS ===================== -->
+   <section class="tab" id="tab-friends" hidden></section>
   </main>
 
   <nav class="tabbar" aria-label="Sections">
-    <button type="button" data-tab="today" aria-current="page"><span>🏠</span>Today</button>
-    <button type="button" data-tab="journal"><span>📖</span>Journal</button>
-    <button type="button" data-tab="vibes"><span>🌈</span>Vibes</button>
-    <button type="button" data-tab="map"><span>🗺️</span>Map</button>
+    <button type="button" data-tab="me" aria-current="page"><span>🌼</span>Me</button>
+    <button type="button" data-tab="foryou"><span>✨</span>For You</button>
+    <button type="button" data-tab="style"><span>👗</span>Style</button>
+    <button type="button" data-tab="explore"><span>☕</span>Explore</button>
+    <button type="button" data-tab="friends"><span>💬</span>Friends</button>
   </nav>
 
   <!-- ===== DAY PAGE (the book) ===== -->
@@ -206,6 +277,25 @@
       </section>
 
       <section class="card">
+        <h3>🔒 Lock “Me”</h3>
+        <p class="hint" id="lockState"></p>
+        <div class="row">
+          <button type="button" id="lockToggle"></button>
+          <button type="button" id="lockNow">Lock now</button>
+        </div>
+        <label class="lock-timeout" id="lockTimeoutRow">Lock again when the app has been in the background for
+          <select id="lockTimeout">
+            <option value="1">1 minute</option><option value="5">5 minutes</option>
+            <option value="15">15 minutes</option><option value="30">30 minutes</option>
+          </select>
+        </label>
+        <p class="hint">Once you unlock, you can move around the app freely. Me locks again when you close the app or after the time above.</p>
+        <p class="hint warn">⚠️ If you lose your Face ID/passcode access <i>and</i> your PIN, locked data can’t be recovered by anyone. Save a backup now and then.</p>
+      </section>
+
+      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Me to change your birthday, mascot and backup.</p>
+
+      <section class="card me-only">
         <h3>🎂 Your birthday</h3>
         <p class="hint">We’ll put a cake and a note on your birthday in the calendar. Only saved on this phone.</p>
         <div class="row">
@@ -214,32 +304,53 @@
         </div>
       </section>
 
-      <section class="card">
+      <section class="card me-only">
         <h3>🧸 Choose a mascot</h3>
         <div class="mascot-picker" id="mascotPicker"></div>
         <p class="hint soon-line">✨ Custom mascots made just for you: coming soon</p>
       </section>
 
-      <section class="card">
+      <section class="card me-only">
         <h3>💾 Backup</h3>
-        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods and stickers. Photos and videos aren’t in it yet.</p>
+        <p class="hint">Everything in Me lives only on this phone. The backup file has your tasks, writing, moods, stickers and cycle. Photos and videos aren’t in it yet. If the lock is on, the backup file gets its own password.</p>
         <div class="row">
           <button type="button" id="exportBtn">⬇️ Save backup</button>
           <label class="file-btn">⬆️ Restore<input type="file" id="importInput" accept="application/json,.json" hidden></label>
         </div>
       </section>
 
-      <section class="card">
+      <section class="card me-only">
         <h3>How it works</h3>
         <ul class="help">
           <li><b>Daily</b> tasks untick themselves after midnight. <b>🔒</b> skips one reset. <b>🔥</b> is your streak.</li>
           <li><b>Journal</b>: every day is a page. Write, add a mood, stickers, photos and video diaries.</li>
           <li><b>🎉 Pop!</b> while recording drops confetti into your video.</li>
-          <li>Your journal and to-dos are private. Nothing leaves your phone.</li>
+          <li><b>Me</b> (journal, tasks, cycle) is private. Nothing in it leaves your phone.</li>
+          <li><b>Style, Explore and Friends</b> are a preview in this version. Sharing with other people comes in phase 2.</li>
         </ul>
         <button type="button" class="danger" id="wipeBtn">Delete everything</button>
       </section>
     </div>
+  </div>
+
+  <!-- ===== NEW PIN ===== -->
+  <div class="sheet" id="pinSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="pinSheetClose" aria-label="Close">✕</button>
+      <h2>set a PIN</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="settings-body"><div class="pin-box" id="pinSheetPad"></div></div>
+  </div>
+
+  <!-- ===== Shared sheet used by Create / For You / Style / Explore / Friends ===== -->
+  <div class="sheet" id="xSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="xSheetClose" aria-label="Close">✕</button>
+      <h2 id="xSheetTitle"></h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="x-body" id="xSheetBody"></div>
   </div>
 
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -249,7 +360,11 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="mascots.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="mascots.js?v=3"></script>
+  <script src="vault.js?v=3"></script>
+  <script src="data.js?v=3"></script>
+  <script src="app.js?v=3"></script>
+  <script src="create.js?v=3"></script>
+  <script src="social.js?v=3"></script>
 </body>
 </html>

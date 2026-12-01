@@ -2,8 +2,12 @@
   'use strict';
 
   // Text data lives in localStorage; photos, videos and custom stickers in IndexedDB.
+  // When the Me lock is on (see vault.js) both are stored scrambled.
   // Nothing in this file talks to the internet.
   const KEY = 'dayzy-v1';
+  const ENC_KEY = 'dayzy-v1-enc';
+  const PREFS_KEY = 'dayzy-prefs';
+  const Vault = window.Vault;
   const MASCOTS = window.MASCOTS;
 
   const MOODS = [
@@ -50,7 +54,9 @@
   const isBirthday = (k) => !!state.birthday && k.slice(5) === state.birthday;
 
   // ---------- State ----------
-  const fresh = () => ({ v: 1, lastDate: dayKey(), mascot: 'sprout', theme: 'auto', birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '' });
+  const prefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
+  const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5, fertile: false });
+  const fresh = () => ({ v: 1, lastDate: dayKey(), mascot: 'sprout', theme: prefs().theme || 'auto', birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '', cycle: freshCycle() });
 
   function load() {
     try {
@@ -69,9 +75,39 @@
     return fresh();
   }
 
-  let state = load();
+  // With the lock on, the real data is only loaded after unlocking. Until then `booted` is false
+  // and save() does nothing, so an empty placeholder can never overwrite the real journal.
+  async function loadAsync() {
+    if (!Vault.on) return load();
+    let s = null;
+    try {
+      const box = JSON.parse(localStorage.getItem(ENC_KEY));
+      if (box) s = JSON.parse(await Vault.decryptText(box));
+    } catch (e) { s = null; }
+    if (s && Array.isArray(s.tasks)) { localStorage.removeItem(KEY); return { ...fresh(), ...s }; }
+    // Lock was switched on but the scrambled copy was never written (app closed mid-way): use the plain copy once.
+    const plain = load();
+    return plain;
+  }
+
+  let state = fresh();
+  let booted = false;
+  let saveChain = Promise.resolve();
 
   function save() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: state.theme })); } catch (e) { /* ignore */ }
+    if (!booted) return;
+    if (!state.cycle) state.cycle = freshCycle();
+    if (Vault.on) {
+      const key = Vault.key;
+      if (!key) return;
+      const json = JSON.stringify(state);
+      saveChain = saveChain
+        .then(() => Vault.encryptText(json, key))
+        .then((box) => { localStorage.setItem(ENC_KEY, JSON.stringify(box)); localStorage.removeItem(KEY); })
+        .catch(() => toast('Couldn’t save. Your phone storage might be full.'));
+      return;
+    }
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { toast('Couldn’t save. Your phone storage might be full.'); }
   }
@@ -97,16 +133,36 @@
       t.onerror = () => rej(t.error);
     }));
     const urls = new Map();
+    const get = (id) => run('readonly', (s) => s.get(id));
+    const raw = (id, v) => run('readwrite', (s) => s.put(v, id));
+    // A record is either a plain Blob, or {enc:1, iv, data, type} when the Me lock is on.
+    const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc ? Vault.decryptBlob(rec) : null);
     return {
-      put: (id, blob) => run('readwrite', (s) => s.put(blob, id)),
+      async put(id, blob) {
+        if (Vault.on && !Vault.key) throw new Error('locked');
+        return raw(id, Vault.on ? await Vault.encryptBlob(blob) : blob);
+      },
       del: (id) => { if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } return run('readwrite', (s) => s.delete(id)); },
+      async blob(id) { try { return await toBlob(await get(id)); } catch (e) { return null; } },
       async url(id) {
         if (urls.has(id)) return urls.get(id);
-        const blob = await run('readonly', (s) => s.get(id));
+        let blob = null;
+        try { blob = await toBlob(await get(id)); } catch (e) { blob = null; }
         if (!blob) return '';
         const u = URL.createObjectURL(blob);
         urls.set(id, u);
         return u;
+      },
+      // Forget every unscrambled copy kept in memory (used when the lock closes).
+      forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
+      // Scramble (toEnc = true) or unscramble every stored file with the given key.
+      async migrate(toEnc, key) {
+        const keys = await run('readonly', (s) => s.getAllKeys());
+        for (const id of keys) {
+          const rec = await get(id);
+          if (toEnc && rec instanceof Blob) await raw(id, await Vault.encryptBlob(rec, key));
+          else if (!toEnc && rec && rec.enc) await raw(id, await Vault.decryptBlob(rec, key));
+        }
       }
     };
   })();
@@ -220,17 +276,37 @@
   });
 
   // ---------- Tabs ----------
-  let currentTab = 'today';
-  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // Five main tabs along the bottom. "Me" has its own row of small tabs (Today, Journal, Vibes, Cycle, Create).
+  let currentTab = 'me';
+  let currentSub = 'today';
+  const tabListeners = [];
+  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
+    showTab(b.dataset.tab);
+    if (b.dataset.tab === 'me' && Vault.on && !Vault.unlocked && Vault.method === 'passkey') tryUnlock();
+  }));
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('.tabbar button').forEach((b) => {
       if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + name; });
+    if (name === 'me') showSub(currentSub, true);
+    tabListeners.forEach((fn) => fn(name));
+    scrollTo(0, 0);
+  }
+  document.querySelectorAll('#meNav button').forEach((b) => b.addEventListener('click', () => showSub(b.dataset.sub)));
+  function showSub(name, keepScroll) {
+    currentSub = name;
+    document.querySelectorAll('#meNav button').forEach((b) => {
+      if (b.dataset.sub === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.sub').forEach((t) => { t.hidden = t.id !== 'sub-' + name; });
+    if (!booted) return;
     if (name === 'journal') renderCalendar();
     if (name === 'vibes') renderVibes();
-    scrollTo(0, 0);
+    if (name === 'cycle') renderCycle();
+    if (name === 'create' && window.DayzyCreate) window.DayzyCreate.render();
+    if (!keepScroll) scrollTo(0, 0);
   }
 
   // ---------- Theme ----------
@@ -461,7 +537,7 @@
     renderStickers();
   }
 
-  function refreshBehind() { renderToday(); if (currentTab === 'journal') renderCalendar(); if (currentTab === 'vibes') renderVibes(); }
+  function refreshBehind() { renderToday(); if (currentSub === 'journal') renderCalendar(); if (currentSub === 'vibes') renderVibes(); }
 
   function growText() { const ta = $('pageText'); ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, innerHeight * 0.5) + 'px'; }
   let textTimer = null;
@@ -919,8 +995,328 @@
     $('stats').replaceChildren(stat(`🔥${streak}`, 'day streak'), stat(String(written), 'pages written'), stat(top ? top.e : '–', 'top mood'));
   }
 
+
+  // ================= CYCLE (period tracker) =================
+  // Lives inside the private state, so it is scrambled with everything else when the lock is on.
+  const FLOWS = [{ id: 'spotting', e: '💧', l: 'spotting' }, { id: 'light', e: '🩸', l: 'light' }, { id: 'medium', e: '🩸🩸', l: 'medium' }, { id: 'heavy', e: '🩸🩸🩸', l: 'heavy' }];
+  const SYMPTOMS = [['cramps', '😣'], ['bloating', '🎈'], ['headache', '🤕'], ['acne', '🫧'], ['cravings', '🍫'], ['tired', '😴'], ['back pain', '🦴'], ['tender chest', '💗'], ['mood swings', '🎢'], ['energetic', '⚡'], ['calm', '🧘']];
+  let cycleMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+  let cycleSel = dayKey();
+  const cyc = () => state.cycle || (state.cycle = freshCycle());
+  const avg = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+  const fmt = (k, opts = { day: 'numeric', month: 'short' }) => parseKey(k).toLocaleDateString(undefined, opts);
+
+  function cycleStats() {
+    const c = cyc(), today = dayKey();
+    const ps = [...c.periods].sort((a, b) => (a.s < b.s ? -1 : 1));
+    const gaps = [];
+    for (let i = 1; i < ps.length; i++) { const g = daysBetween(ps[i - 1].s, ps[i].s); if (g >= 18 && g <= 50) gaps.push(g); }
+    const avgLen = gaps.length ? avg(gaps.slice(-6)) : c.len;
+    const lens = ps.filter((p) => p.e).map((p) => daysBetween(p.s, p.e) + 1).filter((n) => n >= 1 && n <= 12);
+    const avgP = lens.length ? avg(lens.slice(-6)) : c.plen;
+    const last = ps.filter((p) => p.s <= today).pop() || null;
+    const ongoing = !!last && !last.e && daysBetween(last.s, today) <= 9;
+    const next = last ? addDays(last.s, avgLen) : null;
+    return { ps, gaps, avgLen, avgP, last, ongoing, next, today };
+  }
+  // An open period (no end logged) counts as ongoing for up to 10 days, then we assume a usual length.
+  function periodEnd(p, st) {
+    if (p.e) return p.e;
+    return daysBetween(p.s, st.today) <= 9 ? (st.today > p.s ? st.today : p.s) : addDays(p.s, st.avgP - 1);
+  }
+  const periodAt = (k, st) => st.ps.find((p) => p.s <= k && k <= periodEnd(p, st));
+
+  function dayKind(k, st) {
+    if (periodAt(k, st)) return 'period';
+    if (!st.last) return '';
+    for (let i = 1; i <= 4; i++) {
+      const start = addDays(st.last.s, st.avgLen * i);
+      if (k > st.today && k >= start && k <= addDays(start, st.avgP - 1)) return 'pred';
+      if (cyc().fertile) {
+        const ov = addDays(start, -14);
+        if (k >= addDays(ov, -5) && k <= addDays(ov, 1)) return k === ov ? 'ovul' : 'fert';
+      }
+    }
+    return '';
+  }
+
+  function renderCycle() {
+    const c = cyc(), st = cycleStats();
+    // Status ring
+    let big = '🌸', line = 'Log your first period', sub = 'Tap a day in the calendar below, then “Period started”. Predictions appear after that.', pct = 0;
+    if (st.last) {
+      const cd = daysBetween(st.last.s, st.today) + 1;
+      pct = Math.min(1, cd / st.avgLen);
+      if (st.ongoing) { big = `Day ${cd}`; line = 'Period'; sub = `Usually lasts about ${st.avgP} days. Tap “Period ended” when it stops.`; }
+      else {
+        const until = daysBetween(st.today, st.next);
+        big = `Day ${cd}`;
+        line = until > 1 ? `Next period in ${until} days` : until === 1 ? 'Period expected tomorrow' : until === 0 ? 'Period expected today' : `Period is ${-until} day${until === -1 ? '' : 's'} late`;
+        sub = `Expected around ${fmt(st.next, { weekday: 'short', day: 'numeric', month: 'short' })} · cycles average ${st.avgLen} days`;
+      }
+    }
+    $('cycRing').style.setProperty('--p', pct);
+    $('cycBig').textContent = big;
+    $('cycLine').textContent = line;
+    $('cycSub').textContent = sub;
+    $('cycQuick').textContent = st.ongoing ? '✓ Period ended today' : '🩸 Period started today';
+
+    // Calendar
+    $('cycMonth').textContent = monthName(cycleMonth);
+    const y = cycleMonth.getFullYear(), m = cycleMonth.getMonth();
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7, count = new Date(y, m + 1, 0).getDate();
+    const cells = Array(lead).fill(null);
+    for (let d = 1; d <= count; d++) cells.push(dayKey(new Date(y, m, d)));
+    $('cycGrid').replaceChildren(...cells.map((k) => {
+      if (!k) return el('span', 'day blank');
+      const b = el('button', 'day');
+      b.type = 'button';
+      b.append(el('span', '', String(Number(k.slice(8)))));
+      const kind = dayKind(k, st);
+      if (kind) b.classList.add(kind);
+      const lg = c.log[k];
+      if (lg && (lg.flow || (lg.sx && lg.sx.length))) b.append(el('span', 'dots', '•'));
+      if (k === st.today) b.classList.add('today');
+      if (k === cycleSel) b.classList.add('sel');
+      b.setAttribute('aria-label', fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }) + (kind === 'period' ? ', period' : kind === 'pred' ? ', predicted period' : kind ? ', fertile window estimate' : ''));
+      b.addEventListener('click', () => { cycleSel = k; renderCycle(); });
+      return b;
+    }));
+    $('cycLegendFert').hidden = !c.fertile;
+
+    // Log for the selected day
+    const k = cycleSel, inP = periodAt(k, st);
+    $('cycDayTitle').textContent = k === st.today ? 'Today' : fmt(k, { weekday: 'long', day: 'numeric', month: 'long' });
+    const acts = [];
+    const act = (label, fn, cls) => { const b = el('button', cls || '', label); b.type = 'button'; b.addEventListener('click', fn); acts.push(b); };
+    if (!inP && k <= st.today) act('🩸 Period started this day', () => markStart(k), 'primary');
+    if (inP && !inP.e) act('✓ Period ended this day', () => markEnd(k), 'primary');
+    if (inP && inP.e && k !== inP.e) act('✓ Ended this day instead', () => markEnd(k));
+    if (inP) act('Remove this period', () => removePeriod(inP), 'ghost');
+    if (k > st.today) acts.push(el('p', 'hint', 'This day hasn’t happened yet.'));
+    $('cycActions').replaceChildren(...acts);
+
+    const lg = c.log[k] || {};
+    const setLog = (fn) => { const cur = c.log[k] || { flow: '', sx: [] }; fn(cur); if (!cur.flow && !cur.sx.length) delete c.log[k]; else c.log[k] = cur; save(); renderCycle(); };
+    $('cycFlow').replaceChildren(...FLOWS.map((f) => {
+      const b = el('button', 'chip', `${f.e} ${f.l}`); b.type = 'button';
+      b.setAttribute('aria-pressed', String(lg.flow === f.id));
+      b.addEventListener('click', () => setLog((cur) => { cur.flow = cur.flow === f.id ? '' : f.id; }));
+      return b;
+    }));
+    $('cycSx').replaceChildren(...SYMPTOMS.map(([name, e]) => {
+      const b = el('button', 'chip', `${e} ${name}`); b.type = 'button';
+      const on = (lg.sx || []).includes(name);
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => setLog((cur) => { cur.sx = on ? cur.sx.filter((x) => x !== name) : [...cur.sx, name]; }));
+      return b;
+    }));
+
+    // History
+    const hist = [...st.ps].reverse().slice(0, 12).map((p, i, arr) => {
+      const li = el('li');
+      const end = periodEnd(p, st);
+      const len = daysBetween(p.s, end) + 1;
+      const prev = arr[i + 1];
+      li.append(el('b', '', `${fmt(p.s)} – ${p.e || (st.ongoing && p === st.last) ? fmt(end) : fmt(end) + '?'}`));
+      li.append(el('span', 'hint', ` ${len} day${len === 1 ? '' : 's'}${prev ? ` · cycle ${daysBetween(prev.s, p.s)} days` : ''}`));
+      return li;
+    });
+    $('cycHist').replaceChildren(...hist);
+    $('cycHistEmpty').hidden = hist.length > 0;
+    $('cycAvg').textContent = st.ps.length ? `Average cycle ${st.avgLen} days · average period ${st.avgP} days${st.gaps.length ? '' : ' (from your settings until you log 2 periods)'}` : '';
+
+    $('cycLen').value = String(c.len);
+    $('cycPlen').value = String(c.plen);
+    $('cycFertile').checked = !!c.fertile;
+  }
+
+  function markStart(k) {
+    const c = cyc(), st = cycleStats();
+    if (periodAt(k, st)) { toast('That day is already in a period.'); return; }
+    // Close an earlier open period so two never overlap.
+    for (const p of c.periods) if (!p.e && p.s < k) p.e = [addDays(k, -1), addDays(p.s, st.avgP - 1)].sort()[0];
+    c.periods.push({ s: k, e: '' });
+    save(); renderCycle();
+    toast(k === dayKey() ? '🩸 Logged. Take it easy today 🫶' : '🩸 Period start logged');
+  }
+  function markEnd(k) {
+    const c = cyc();
+    const p = [...c.periods].filter((x) => x.s <= k).sort((a, b) => (a.s < b.s ? -1 : 1)).pop();
+    if (!p) return;
+    if (daysBetween(p.s, k) > 14) { toast('That’s more than 2 weeks after it started. Check the dates?'); return; }
+    p.e = k; save(); renderCycle(); toast('✓ Period end logged');
+  }
+  function removePeriod(p) {
+    if (!confirm(`Remove the period that started ${fmt(p.s)}?`)) return;
+    const c = cyc();
+    c.periods = c.periods.filter((x) => x !== p);
+    save(); renderCycle();
+  }
+
+  $('cycQuick').addEventListener('click', () => { const st = cycleStats(); if (st.ongoing) markEnd(st.today); else markStart(st.today); cycleSel = dayKey(); });
+  $('cycPrev').addEventListener('click', () => { cycleMonth = new Date(cycleMonth.getFullYear(), cycleMonth.getMonth() - 1, 1); renderCycle(); });
+  $('cycNext').addEventListener('click', () => { cycleMonth = new Date(cycleMonth.getFullYear(), cycleMonth.getMonth() + 1, 1); renderCycle(); });
+  (() => {
+    const opt = (v) => { const o = el('option', '', `${v} days`); o.value = String(v); return o; };
+    $('cycLen').replaceChildren(...Array.from({ length: 25 }, (_, i) => opt(i + 20)));
+    $('cycPlen').replaceChildren(...Array.from({ length: 9 }, (_, i) => opt(i + 2)));
+  })();
+  $('cycLen').addEventListener('change', (e) => { cyc().len = +e.target.value; save(); renderCycle(); });
+  $('cycPlen').addEventListener('change', (e) => { cyc().plen = +e.target.value; save(); renderCycle(); });
+  $('cycFertile').addEventListener('change', (e) => { cyc().fertile = e.target.checked; save(); renderCycle(); });
+
+  // ================= ME LOCK =================
+  function pinPad(box, onSubmit, label) {
+    let code = '', busy = false;
+    const msg = el('p', 'hint center', label || '');
+    const dots = el('div', 'pin-dots');
+    const keys = el('div', 'pin-keys');
+    const draw = () => dots.replaceChildren(...Array.from({ length: Math.max(4, code.length) }, (_, i) => el('span', i < code.length ? 'on' : '')));
+    const press = async (k) => {
+      if (busy) return;
+      if (k === '⌫') code = code.slice(0, -1);
+      else if (k === '✓') {
+        if (code.length < 4) { msg.textContent = 'Use at least 4 digits'; return; }
+        const c = code; code = ''; draw(); busy = true; msg.textContent = 'Checking…';
+        const res = await onSubmit(c);
+        busy = false;
+        if (typeof res === 'string') msg.textContent = res;
+        else if (res === false) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); msg.textContent = 'Wrong PIN. Try again.'; }
+        return;
+      } else if (code.length < 6) code += k;
+      draw();
+    };
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach((k) => {
+      const b = el('button', k === '✓' ? 'ok' : '', k); b.type = 'button';
+      b.setAttribute('aria-label', k === '⌫' ? 'Delete' : k === '✓' ? 'Done' : k);
+      b.addEventListener('click', () => press(k)); keys.append(b);
+    });
+    box.replaceChildren(msg, dots, keys); draw();
+  }
+
+  // Asks for a new PIN twice. Resolves with the PIN, or null if the sheet is closed.
+  function askNewPin() {
+    return new Promise((resolve) => {
+      let first = null, done = false;
+      const sheet = $('pinSheet');
+      const finish = (v) => { if (done) return; done = true; resolve(v); };
+      sheet.addEventListener('closed', () => finish(null), { once: true });
+      const step = () => pinPad($('pinSheetPad'), async (code) => {
+        if (!first) { first = code; pinPad($('pinSheetPad'), check, 'Type the same PIN again'); return true; }
+        return true;
+      }, 'Choose a 4–6 digit PIN (6 is safer)');
+      const check = async (code) => {
+        if (code !== first) { first = null; step(); return 'They didn’t match. Start again.'; }
+        finish(code); closeSheet(); return true;
+      };
+      step();
+      openSheet(sheet);
+    });
+  }
+
+  function showLocked(locked) {
+    $('meLock').hidden = !locked;
+    $('meBody').hidden = locked;
+    if (!locked) return;
+    const pin = Vault.method === 'pin';
+    $('unlockBtn').hidden = pin;
+    $('lockPad').hidden = !pin;
+    $('lockHint').textContent = pin ? 'Enter your Dayzy PIN to open your journal, tasks and cycle.' : 'Use Face ID, your fingerprint or your phone passcode.';
+    if (pin) pinPad($('lockPad'), async (code) => { if (!(await Vault.unlockPin(code))) return false; await afterUnlock(); return true; });
+  }
+
+  let unlocking = false;
+  async function tryUnlock() {
+    if (unlocking || Vault.unlocked) return;
+    unlocking = true; $('unlockBtn').disabled = true;
+    const ok = await Vault.unlockPasskey();
+    unlocking = false; $('unlockBtn').disabled = false;
+    if (ok) await afterUnlock(); else toast('Still locked. Tap Unlock to try again.');
+  }
+  $('unlockBtn').addEventListener('click', tryUnlock);
+
+  async function afterUnlock() {
+    state = await loadAsync();
+    booted = true;
+    rollover(); save(); lastLine = '';
+    applyTheme(); renderToday(); updateCountdown();
+    showLocked(false); showSub(currentSub, true);
+    if (!$('settingsSheet').hidden) renderSettings();
+  }
+
+  Vault.onLock(() => {
+    // Save the latest writing while the key still exists, then drop everything from memory.
+    if (!$('pageSheet').hidden) flushText();
+    save();
+    booted = false;
+    while (sheets.length) { const n = sheets.pop(); n.hidden = true; n.dispatchEvent(new Event('closed')); }
+    document.body.classList.remove('locked');
+    state = fresh(); media.forget();
+    ['calGrid', 'pixels', 'pageMedia', 'stickerLayer', 'cycGrid', 'cycHist', 'trayGrid'].forEach((id) => $(id).replaceChildren());
+    $('pageText').value = '';
+    if (window.DayzyCreate) window.DayzyCreate.clear();
+    renderToday(); showLocked(true);
+  });
+
+  async function turnLockOn() {
+    let res = null;
+    if (await Vault.passkeyAvailable()) {
+      res = await Vault.setupPasskey();
+      if (!res.ok && res.reason === 'cancelled') { toast('Lock not turned on.'); return; }
+      if (!res.ok) toast('This phone can’t use Face ID for this yet, so let’s set a PIN instead.');
+    }
+    if (!res || !res.ok) {
+      const pin = await askNewPin();
+      if (!pin) { toast('Lock not turned on.'); return; }
+      res = await Vault.setupPin(pin);
+    }
+    flushText();
+    // Order matters: save the wrapped key first, then the scrambled copies, then delete the plain copy.
+    Vault.commit(res.cfg, res.key);
+    const box = await Vault.encryptText(JSON.stringify(state), res.key);
+    localStorage.setItem(ENC_KEY, JSON.stringify(box));
+    try { await media.migrate(true, res.key); } catch (e) { /* the rest get scrambled next time */ }
+    localStorage.removeItem(KEY);
+    renderSettings();
+    confetti(['🔒', '✨']);
+    toast('🔒 Me is locked and scrambled on this phone.');
+  }
+
+  async function turnLockOff() {
+    if (!Vault.unlocked) { toast('Unlock Me first.'); return; }
+    if (!confirm('Turn off the lock? Your journal, tasks, cycle, photos and videos will be stored unscrambled again.')) return;
+    const key = Vault.key;
+    await saveChain;
+    localStorage.setItem(KEY, JSON.stringify(state));
+    await media.migrate(false, key);
+    Vault.turnOff();
+    localStorage.removeItem(ENC_KEY);
+    renderSettings();
+    toast('Lock turned off.');
+  }
+
+  $('lockToggle').addEventListener('click', () => (Vault.on ? turnLockOff() : turnLockOn()));
+  $('lockNow').addEventListener('click', () => { closeSheet(); setTimeout(() => { Vault.lock(); showTab('me'); }, 50); });
+  $('lockTimeout').addEventListener('change', (e) => { Vault.timeout = +e.target.value; });
+
   // ================= SETTINGS =================
-  $('settingsBtn').addEventListener('click', () => { renderPicker(); renderBirthday(); openSheet($('settingsSheet')); });
+  function renderSettings() {
+    // Settings that hold private stuff only show when Me is open.
+    document.querySelectorAll('.me-only').forEach((n) => { n.hidden = !booted; });
+    $('settingsLockedNote').hidden = booted;
+    if (booted) { renderPicker(); renderBirthday(); }
+    const on = Vault.on;
+    $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open Me.'
+      : Vault.method === 'passkey' ? 'On. Me opens with Face ID, your fingerprint or your phone passcode. Everything in Me is scrambled on this phone.'
+        : 'On. Me opens with your Dayzy PIN. Everything in Me is scrambled on this phone.';
+    $('lockToggle').textContent = on ? 'Turn lock off' : '🔒 Turn lock on';
+    $('lockToggle').disabled = on && !booted;
+    $('lockNow').hidden = !on || !booted;
+    $('lockTimeoutRow').hidden = !on;
+    $('lockTimeout').value = String(Vault.timeout);
+  }
+  $('settingsBtn').addEventListener('click', () => { renderSettings(); openSheet($('settingsSheet')); });
   $('settingsClose').addEventListener('click', closeSheet);
 
   function renderPicker() {
@@ -954,9 +1350,16 @@
   $('bdayDay').addEventListener('change', onBirthdayChange);
 
   // Backup holds text data only. Media ids are kept but the files themselves aren't included.
-  $('exportBtn').addEventListener('click', () => {
+  $('exportBtn').addEventListener('click', async () => {
     flushText();
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    let text = JSON.stringify(state, null, 2);
+    if (Vault.on) {
+      // A locked journal never leaves the phone unscrambled: the backup gets its own password.
+      const pw = prompt('Choose a password for this backup file. You’ll need it to restore. (It can be different from your lock.)');
+      if (!pw) return;
+      text = JSON.stringify(await Vault.passwordEncrypt(text, pw));
+    }
+    const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `dayzy-backup-${dayKey()}.json`;
@@ -969,7 +1372,13 @@
     e.target.value = '';
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
+      let data = JSON.parse(await file.text());
+      if (data && data.dayzyEncrypted) {
+        const pw = prompt('This backup has a password. Type it to restore:');
+        if (!pw) return;
+        try { data = JSON.parse(await Vault.passwordDecrypt(data, pw)); }
+        catch (err) { toast('Wrong password for this backup.'); return; }
+      }
       if (!data || !Array.isArray(data.tasks)) throw new Error('bad');
       const tasks = data.tasks
         .filter((t) => t && typeof t.text === 'string' && (t.type === 'daily' || t.type === 'once'))
@@ -987,6 +1396,21 @@
           };
         }
       }
+      const cycle = freshCycle();
+      const dk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+      if (data.cycle && typeof data.cycle === 'object') {
+        const c = data.cycle;
+        if (Array.isArray(c.periods)) cycle.periods = c.periods.filter((p) => p && dk(p.s)).map((p) => ({ s: p.s, e: dk(p.e) ? p.e : '' }));
+        if (c.log && typeof c.log === 'object') {
+          for (const [k, v] of Object.entries(c.log)) {
+            if (!dk(k) || !v) continue;
+            cycle.log[k] = { flow: FLOWS.some((f) => f.id === v.flow) ? v.flow : '', sx: Array.isArray(v.sx) ? v.sx.filter((x) => SYMPTOMS.some(([n]) => n === x)) : [] };
+          }
+        }
+        if (+c.len >= 20 && +c.len <= 44) cycle.len = +c.len;
+        if (+c.plen >= 2 && +c.plen <= 10) cycle.plen = +c.plen;
+        cycle.fertile = !!c.fertile;
+      }
       const n = Object.keys(days).length;
       if (!confirm(`Replace everything with this backup? (${tasks.length} tasks, ${n} journal days)`)) return;
       state = {
@@ -995,7 +1419,7 @@
         theme: ['auto', 'light', 'dark'].includes(data.theme) ? data.theme : state.theme,
         birthday: /^\d{2}-\d{2}$/.test(data.birthday) ? data.birthday : '',
         lastDate: /^\d{4}-\d{2}-\d{2}$/.test(data.lastDate) ? data.lastDate : dayKey(),
-        tasks, days
+        tasks, days, cycle
       };
       rollover(); save(); lastLine = ''; applyTheme(); renderToday(); renderPicker(); renderBirthday();
       toast('Backup restored ✓');
@@ -1013,14 +1437,52 @@
 
   // ================= START =================
   function tick() {
-    if (rollover()) { lastLine = ''; renderToday(); }
+    if (booted && rollover()) { lastLine = ''; renderToday(); }
     updateCountdown();
   }
 
+  // Little helpers other files (create.js, social.js) use.
+  window.Dayzy = {
+    MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, shrinkImage, uid, pick,
+    get unlocked() { return booted; },
+    todayMood: () => (booted ? (peekDay(dayKey()) || {}).mood || '' : ''),
+    journalPhotos(prefix = '') {
+      if (!booted) return [];
+      return Object.entries(state.days).filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? 1 : -1))
+        .flatMap(([k, d]) => d.media.filter((m) => m.kind === 'photo').map((m) => ({ day: k, id: m.id })));
+    },
+    monthSummary(prefix) {
+      const days = booted ? Object.entries(state.days).filter(([k]) => k.startsWith(prefix)).map(([, d]) => d) : [];
+      const counts = {};
+      days.forEach((d) => { if (d.mood) counts[d.mood] = (counts[d.mood] || 0) + 1; });
+      const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      const sentences = days.flatMap((d) => d.text.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim()).filter((x) => x.length > 12 && x.length < 90);
+      return { pages: days.filter(dayHasStuff).length, top: top ? moodOf(top) : null, line: sentences.length ? pick(sentences) : '', photos: days.reduce((n, d) => n + d.media.filter((m) => m.kind === 'photo').length, 0) };
+    },
+    mediaUrl: (id) => media.url(id),
+    mediaBlob: (id) => media.blob(id),
+    async addPhotoToDay(blob, k = dayKey()) {
+      if (!booted) throw new Error('locked');
+      const id = 'p_' + uid();
+      await media.put(id, blob);
+      getDay(k).media.push({ id, kind: 'photo' });
+      save(); refreshBehind();
+    },
+    onTab(fn) { tabListeners.push(fn); },
+    showTab,
+    // One shared pop-up sheet for the other tabs.
+    openX(title, ...nodes) { $('xSheetTitle').textContent = title; $('xSheetBody').replaceChildren(...nodes.filter(Boolean)); $('xSheetBody').scrollTop = 0; if ($('xSheet').hidden) openSheet($('xSheet')); },
+    closeX() { if (!$('xSheet').hidden) closeSheet(); }
+  };
+  $('pinSheetClose').addEventListener('click', closeSheet);
+  $('xSheetClose').addEventListener('click', closeSheet);
+
   applyTheme();
-  rollover();
+  if (Vault.on) showLocked(true);
+  else { state = load(); booted = true; showLocked(false); rollover(); save(); }
   renderToday();
   updateCountdown();
+  showTab('me');
   setInterval(tick, 20000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!$('pageSheet').hidden) flushText(); } else tick(); });
 
