@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Privacy lock: the page only loads its own files. Photos and videos stay on the phone. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f3efe6">
+  <title>Lore</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lore">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo-av" id="logoAv" aria-hidden="true"></span>
+      <div class="brand-text">
+        <span class="logo" id="logoName">lore</span>
+        <span class="date" id="today"></span>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button type="button" class="round" id="themeBtn" aria-label="Change light or dark mode">🌓</button>
+      <button type="button" class="round" id="settingsBtn" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="lock-card" id="meLock" hidden>
+      <div class="lock-ico" aria-hidden="true">🔒</div>
+      <h2>Lore is locked</h2>
+      <p class="hint" id="lockHint"></p>
+      <button type="button" class="big-btn" id="unlockBtn">Unlock</button>
+      <div class="pin-box" id="lockPad" hidden></div>
+      <p class="hint small-print">Your journal, tasks, photos and videos are scrambled on this phone until you unlock.</p>
+    </section>
+
+    <div id="meBody">
+    <!-- ===== TODAY ===== -->
+    <section class="sub" id="sub-today">
+      <div class="bday-banner" id="bdayBanner" hidden>🎂 Happy birthday!! Today’s page has a little something for you.</div>
+
+      <section class="live" id="liveStrip" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="live-text" id="liveText"></span>
+      </section>
+
+      <section class="mascot-card" aria-live="polite">
+        <button class="mascot" id="mascot" type="button" aria-label="Tap your buddy">
+          <span class="face" id="mascotFace"></span>
+          <span class="badge" id="mascotBadge" aria-hidden="true"></span>
+          <span class="zzz" id="mascotZzz" aria-hidden="true" hidden>💤</span>
+        </button>
+        <div class="bubble">
+          <p class="mascot-name" id="mascotName"></p>
+          <p class="mascot-line" id="mascotLine"></p>
+          <div class="pet-stats"><span id="petHearts"></span><span id="petXp"></span></div>
+          <div class="bar xp" aria-hidden="true" title="Level progress"><span id="xpFill"></span></div>
+          <div class="bar" aria-hidden="true" title="Today’s progress"><span id="barFill"></span></div>
+        </div>
+      </section>
+
+      <section class="card vibe-check">
+        <h2>how’s the vibe today?</h2>
+        <div class="mood-row" id="todayMoods"></div>
+      </section>
+
+      <button type="button" class="big-btn" id="writeTodayBtn">📖 Open today’s page</button>
+
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="taskInput" type="text" maxlength="200" placeholder="Add a task…" aria-label="New task" required>
+        <div class="kind" role="radiogroup" aria-label="Task type">
+          <label><input type="radio" name="kind" value="daily" checked><span>🔁 Daily</span></label>
+          <label><input type="radio" name="kind" value="once"><span>📌 To-do</span></label>
+        </div>
+        <button type="submit" class="add-btn">Add</button>
+      </form>
+      <p class="reset" id="countdown"></p>
+
+      <section class="list-section">
+        <h2>🔁 Daily <small>untick themselves at 12 midnight</small></h2>
+        <ul class="list" id="dailyList"></ul>
+        <p class="empty" id="dailyEmpty">No daily tasks yet. Things like “drink water” or “read 10 pages”.</p>
+      </section>
+
+      <section class="list-section">
+        <h2>📌 To-do <small>stay until you tick them</small></h2>
+        <ul class="list" id="onceList"></ul>
+        <p class="empty" id="onceEmpty">Nothing here. One-time things go here.</p>
+      </section>
+    </section>
+
+    <!-- ===== JOURNAL ===== -->
+    <section class="sub" id="sub-journal" hidden>
+      <button type="button" class="cover-card" id="coverCard" aria-label="Decorate your diary covers">
+        <span class="cover-mini" id="coverMini"></span>
+        <span class="cover-info"><b>My diary</b><small>Decorate the front and back covers</small></span>
+        <span class="chev">›</span>
+      </button>
+      <div class="month-card" id="monthCard">
+        <div class="decor" id="monthDecor" aria-hidden="true"></div>
+        <div class="month-head">
+          <button type="button" class="round" id="prevMonth" aria-label="Previous month">‹</button>
+          <h2 id="monthTitle"></h2>
+          <button type="button" class="round" id="nextMonth" aria-label="Next month">›</button>
+        </div>
+        <p class="quote" id="monthQuote"></p>
+      </div>
+      <div class="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      <div class="cal" id="calGrid"></div>
+      <p class="hint center">Tap a day to open its page ✍️</p>
+    </section>
+
+    <!-- ===== VIBES ===== -->
+    <section class="sub" id="sub-vibes" hidden>
+      <div class="month-head plain">
+        <button type="button" class="round" id="vPrevMonth" aria-label="Previous month">‹</button>
+        <h2 id="vMonthTitle"></h2>
+        <button type="button" class="round" id="vNextMonth" aria-label="Next month">›</button>
+      </div>
+      <button type="button" class="mag-card" id="magBtn">
+        <span class="mag-ico" aria-hidden="true">📰</span>
+        <span class="cover-info"><b>Monthly magazine</b><small>A cover and a summary of your month</small></span>
+        <span class="chev">›</span>
+      </button>
+      <section class="card">
+        <h2>mood pixels</h2>
+        <div class="pixels" id="pixels"></div>
+        <p class="hint" id="pixelHint"></p>
+      </section>
+      <section class="card">
+        <h2>this month you felt…</h2>
+        <div class="mood-bars" id="moodBars"></div>
+      </section>
+      <section class="card stats" id="stats"></section>
+    </section>
+
+    <!-- ===== CYCLE ===== -->
+    <section class="sub" id="sub-cycle" hidden>
+      <section class="card cyc-top">
+        <div class="cyc-ring" id="cycRing"><div><b id="cycBig"></b></div></div>
+        <div class="cyc-info">
+          <h2 id="cycLine"></h2>
+          <p class="hint" id="cycSub"></p>
+          <button type="button" class="pill-btn" id="cycQuick"></button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="month-head plain small">
+          <button type="button" class="round" id="cycPrev" aria-label="Previous month">‹</button>
+          <h2 id="cycMonth"></h2>
+          <button type="button" class="round" id="cycNext" aria-label="Next month">›</button>
+        </div>
+        <div class="weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <div class="cal cyc-cal" id="cycGrid"></div>
+        <div class="cyc-legend">
+          <span><i class="lg period"></i>period</span><span><i class="lg pred"></i>predicted</span>
+          <span id="cycLegendFert"><i class="lg fert"></i>fertile (estimate)</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="cycDayTitle">Today</h2>
+        <div class="row cyc-actions" id="cycActions"></div>
+        <h3 class="mini">Flow</h3>
+        <div class="chips" id="cycFlow"></div>
+        <h3 class="mini">How’s your body?</h3>
+        <div class="chips" id="cycSx"></div>
+      </section>
+
+      <section class="card">
+        <h2>history</h2>
+        <p class="hint" id="cycAvg"></p>
+        <ul class="cyc-hist" id="cycHist"></ul>
+        <p class="empty" id="cycHistEmpty">No periods logged yet.</p>
+      </section>
+
+      <section class="card">
+        <h2>cycle settings</h2>
+        <div class="form-grid">
+          <label>Usual cycle length <select id="cycLen"></select></label>
+          <label>Usual period length <select id="cycPlen"></select></label>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cycFertile"> Show fertile window (estimate)</label>
+        <p class="hint">Predictions are estimates from your own past cycles. Don’t use them as birth control. Talk to a doctor if something feels off. Cycle data stays on this phone only and is never shared.</p>
+      </section>
+    </section>
+
+    <!-- ===== JUNK JOURNAL ===== -->
+    <section class="sub" id="sub-junk" hidden></section>
+    </div>
+  </main>
+
+  <nav class="tabbar" id="meNav" aria-label="Sections">
+    <button type="button" data-sub="today" aria-current="page"><span>🏠</span>Today</button>
+    <button type="button" data-sub="journal"><span>📖</span>Journal</button>
+    <button type="button" data-sub="vibes"><span>📊</span>Vibes</button>
+    <button type="button" data-sub="cycle" id="cycleTab"><span>🩸</span>Cycle</button>
+    <button type="button" data-sub="junk"><span>✂️</span>Junk journal</button>
+  </nav>
+
+  <!-- ===== DAY PAGE (the book) ===== -->
+  <div class="sheet" id="pageSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="pageClose" aria-label="Close">✕</button>
+      <button type="button" class="round" id="pagePrev" aria-label="Previous day">‹</button>
+      <h2 id="pageDate"></h2>
+      <button type="button" class="round" id="pageNext" aria-label="Next day">›</button>
+    </div>
+    <div class="book-scroll">
+      <article class="paper" id="paper">
+        <div class="bday-note" id="bdayNote" hidden>
+          <span class="cake">🎂</span>
+          <p><b>Happy birthday!</b><br>Another lap around the sun. Make a wish, then write it here so future-you remembers.</p>
+        </div>
+        <div class="mood-row small" id="pageMoods"></div>
+        <div class="prompt" id="promptCard">
+          <span class="prompt-label">💭 prompt</span>
+          <p id="promptText"></p>
+          <div class="prompt-btns">
+            <button type="button" id="promptUse">✍️ Write about this</button>
+            <button type="button" id="promptShuffle" aria-label="Show another prompt">🔄 Another</button>
+          </div>
+        </div>
+        <textarea id="pageText" placeholder="Dear diary," aria-label="Journal entry"></textarea>
+        <div class="media" id="pageMedia"></div>
+        <div class="sticker-layer" id="stickerLayer"></div>
+      </article>
+    </div>
+    <div class="tray" id="tray" hidden>
+      <div class="tray-head"><b>stickers</b><span class="hint">tap to add · drag to move · tap a sticker to edit</span></div>
+      <div class="tray-grid" id="trayGrid"></div>
+    </div>
+    <div class="tools">
+      <button type="button" id="stickerBtn"><span>⭐</span>Stickers</button>
+      <label class="tool-label"><span>📷</span>Photo<input type="file" id="photoInput" accept="image/*" hidden></label>
+      <button type="button" id="videoBtn"><span>🎥</span>Video</button>
+      <button type="button" id="popBtn"><span>🎉</span>Pop!</button>
+    </div>
+  </div>
+
+  <!-- ===== VIDEO RECORDER ===== -->
+  <div class="recorder" id="recorder" hidden>
+    <canvas id="recCanvas"></canvas>
+    <div class="face-guide" id="faceGuide" hidden></div>
+    <div class="rec-top">
+      <button type="button" class="round dark" id="recClose" aria-label="Close camera">✕</button>
+      <span class="rec-time" id="recTime" hidden>● 0:00</span>
+      <button type="button" class="round dark" id="recFlip" aria-label="Switch camera">🔄</button>
+    </div>
+    <p class="rec-msg" id="recMsg">Starting camera…</p>
+    <div class="rec-bottom">
+      <div class="filters" id="filters"></div>
+      <div class="rec-controls">
+        <span class="spacer"></span>
+        <button type="button" class="rec-btn" id="recBtn" aria-label="Start recording"><span></span></button>
+        <button type="button" class="round big" id="celebrateBtn" aria-label="Celebrate">🎉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS ===== -->
+  <div class="sheet" id="settingsSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="settingsClose" aria-label="Close">✕</button>
+      <h2>settings</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="settings-body">
+      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Lore to change your profile, themes and backup.</p>
+
+      <section class="card me-only">
+        <h3>🙂 You</h3>
+        <div class="profile-row">
+          <span class="profile-av" id="profileAv"></span>
+          <input type="text" id="profileName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name">
+        </div>
+        <div class="seg two" id="avatarSeg" role="radiogroup" aria-label="Picture">
+          <button type="button" data-v="mascot">🐾 Use a mascot</button>
+          <button type="button" data-v="photo">📷 Use my photo</button>
+        </div>
+        <label class="file-btn block" id="photoPickRow">📷 Choose photo<input type="file" id="avatarInput" accept="image/*" hidden></label>
+        <h3 class="mini">I’m a</h3>
+        <div class="seg two" id="genderSeg" role="radiogroup" aria-label="I’m a">
+          <button type="button" data-v="girl">👧 Girl</button>
+          <button type="button" data-v="boy">👦 Boy</button>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cycleToggle"> Show the period tracker (Cycle tab)</label>
+      </section>
+
+      <section class="card me-only">
+        <h3>🎨 Themes</h3>
+        <div class="seg" id="themeSeg" role="radiogroup" aria-label="Light or dark">
+          <button type="button" data-v="auto">🌓 Auto</button>
+          <button type="button" data-v="light">☀️ Light</button>
+          <button type="button" data-v="dark">🌙 Dark</button>
+        </div>
+        <h3 class="mini">Colour theme</h3>
+        <div class="palettes" id="paletteGrid"></div>
+        <h3 class="mini">Journal paper</h3>
+        <div class="seg four" id="paperSeg"></div>
+        <h3 class="mini">Writing style</h3>
+        <div class="seg" id="fontSeg"></div>
+      </section>
+
+      <section class="card me-only">
+        <h3>🧸 Your buddy</h3>
+        <p class="hint">Ticking tasks gives XP. Your buddy levels up: Baby → Kid → Buddy → Hero → Legend. The mascot you pick also becomes the app icon and the logo.</p>
+        <div class="mascot-picker" id="mascotPicker"></div>
+      </section>
+
+      <section class="card me-only">
+        <h3>🔔 Live progress notification</h3>
+        <p class="hint">Shows today’s progress, level and hearts in your notifications, with a ✓ button to tick off your next task. Made by your phone, never sent anywhere.</p>
+        <div class="row"><button type="button" id="notifBtn">🔔 Turn on</button></div>
+        <label class="check-row"><input type="checkbox" id="notifNames"> Show task names <small>(they can appear on your lock screen)</small></label>
+        <p class="hint" id="notifStatus"></p>
+      </section>
+
+      <section class="card">
+        <h3>🔒 Lock</h3>
+        <p class="hint" id="lockState"></p>
+        <div class="row">
+          <button type="button" id="lockToggle"></button>
+          <button type="button" id="lockNow">Lock now</button>
+        </div>
+        <label class="lock-timeout" id="lockTimeoutRow">Lock again when the app has been in the background for
+          <select id="lockTimeout">
+            <option value="1">1 minute</option><option value="5">5 minutes</option>
+            <option value="15">15 minutes</option><option value="30">30 minutes</option>
+          </select>
+        </label>
+        <p class="hint">Once you unlock, you can move around the app freely. It locks again when you close the app or after the time above.</p>
+        <p class="hint warn">⚠️ If you lose your Face ID/passcode access <i>and</i> your PIN, locked data can’t be recovered by anyone. Save a backup now and then.</p>
+      </section>
+
+      <section class="card me-only">
+        <h3>🎂 Your birthday</h3>
+        <p class="hint">We’ll put a cake and a note on your birthday in the calendar. Only saved on this phone.</p>
+        <div class="row">
+          <select id="bdayMonth" aria-label="Birthday month"></select>
+          <select id="bdayDay" aria-label="Birthday day"></select>
+        </div>
+      </section>
+
+      <section class="card me-only">
+        <h3>💾 Backup</h3>
+        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods, stickers, covers, junk journal layout and cycle. Photos and videos aren’t in it yet. If the lock is on, the backup file gets its own password.</p>
+        <div class="row">
+          <button type="button" id="exportBtn">⬇️ Save backup</button>
+          <label class="file-btn">⬆️ Restore<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+        </div>
+      </section>
+
+      <section class="card me-only">
+        <h3>How it works</h3>
+        <ul class="help">
+          <li><b>Daily</b> tasks untick themselves after midnight. <b>🔒</b> skips one reset. <b>🔥</b> is your streak.</li>
+          <li><b>Journal</b>: every day is a page. Write (a new prompt every day), add a mood, stickers, photos and video diaries.</li>
+          <li><b>Junk journal</b>: free pages to stick anything anywhere.</li>
+          <li>Everything is private. Nothing leaves your phone.</li>
+        </ul>
+        <button type="button" class="danger" id="wipeBtn">Delete everything</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===== FIRST-TIME SETUP ===== -->
+  <div class="onboard" id="onboard" hidden>
+    <div class="ob-step" data-step="1">
+      <div class="ob-hero" aria-hidden="true">📔</div>
+      <h1>Welcome to <span class="logo">lore</span></h1>
+      <p class="hint">Tick off your tasks, write your story. Everything stays on this phone.</p>
+      <h2>First, are you a…</h2>
+      <div class="ob-choices">
+        <button type="button" class="ob-choice" data-gender="girl"><span>👧</span>Girl</button>
+        <button type="button" class="ob-choice" data-gender="boy"><span>👦</span>Boy</button>
+      </div>
+      <p class="hint small-print">This only decides which sections you see (girls get a period tracker). You can change it anytime in Settings.</p>
+    </div>
+    <div class="ob-step" data-step="2" hidden>
+      <h2>Pick your look</h2>
+      <p class="hint">A colour theme for the whole app. You can change it later.</p>
+      <div class="palettes" id="obPalettes"></div>
+      <h2>Your buddy</h2>
+      <p class="hint">Pick a mascot, or use your own photo and name.</p>
+      <div class="mascot-picker small" id="obMascots"></div>
+      <div class="profile-row">
+        <label class="file-btn">📷 Use my photo<input type="file" id="obPhoto" accept="image/*" hidden></label>
+        <input type="text" id="obName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name">
+      </div>
+      <button type="button" class="big-btn" id="obDone">Let’s go →</button>
+    </div>
+  </div>
+
+  <!-- ===== NEW PIN ===== -->
+  <div class="sheet" id="pinSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="pinSheetClose" aria-label="Close">✕</button>
+      <h2>set a PIN</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="settings-body"><div class="pin-box" id="pinSheetPad"></div></div>
+  </div>
+
+  <!-- ===== Shared sheet (covers, junk journal, magazine) ===== -->
+  <div class="sheet" id="xSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="xSheetClose" aria-label="Close">✕</button>
+      <h2 id="xSheetTitle"></h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="x-body" id="xSheetBody"></div>
+  </div>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toastText"></span>
+    <button type="button" id="toastUndo">Undo</button>
+  </div>
+
+  <script src="mascots.js?v=4"></script>
+  <script src="vault.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+  <script src="create.js?v=4"></script>
+</body>
+</html>
