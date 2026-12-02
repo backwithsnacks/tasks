@@ -2,7 +2,7 @@
   'use strict';
 
   // Text data lives in localStorage; photos, videos and custom stickers in IndexedDB.
-  // When the Me lock is on (see vault.js) both are stored scrambled.
+  // When the lock is on (see vault.js) both are stored scrambled.
   // Nothing in this file talks to the internet.
   const KEY = 'dayzy-v1';
   const ENC_KEY = 'dayzy-v1-enc';
@@ -25,7 +25,7 @@
   // Every month gets its own colour, floating decorations and quote.
   const MONTHS = [
     { h: 200, d: ['❄️', '✨', '🤍'], q: 'new chapter, same you, just upgraded.' },
-    { h: 340, d: ['💌', '💗', '🌷'], q: 'be the love letter you keep waiting for.' },
+    { h: 340, d: ['💌', '❤️', '🍫'], q: 'be kind to yourself first.' },
     { h: 120, d: ['🌱', '🌷', '🐣'], q: 'small steps still count as moving.' },
     { h: 210, d: ['🌧️', '☂️', '🌈'], q: 'rainy days grow the best flowers.' },
     { h: 45, d: ['🌼', '🐝', '☀️'], q: 'romanticise your ordinary days.' },
@@ -38,11 +38,39 @@
     { h: 250, d: ['✨', '🎄', '⭐'], q: 'look how far you’ve come this year.' }
   ];
 
-  const EMOJI_STICKERS = ['🌸', '💖', '⭐', '🌈', '🦋', '🍓', '☁️', '🔥', '✨', '🎀', '🍰', '🧸', '🌙', '☀️', '🍀', '💅', '📚', '🎧', '☕', '🐱', '🐶', '👑', '💯', '🫶', '🥹', '😎', '🎉', '💌', '🌻', '🪩', '🍕', '🧋'];
+  // Sticker packs for journal pages, covers and the junk journal (for everyone, not just cute stuff).
+  const STICKER_PACKS = [
+    ['favourites', ['⭐', '🔥', '✨', '💯', '🎉', '😎', '🥹', '🫶', '👑', '🌈', '☀️', '🌙', '☁️', '🍀', '❤️', '💙', '👍', '🤝']],
+    ['sports & games', ['⚽', '🏀', '🏏', '🎾', '🏸', '🏐', '🏆', '🥇', '🎮', '🕹️', '🎯', '🛹', '🚴', '🏋️', '🏊', '♟️', '🎲', '🧩']],
+    ['music & art', ['🎧', '🎸', '🎹', '🥁', '🎤', '🎨', '📷', '🎬', '✏️', '📚', '📝', '🖌️', '🎭', '💡']],
+    ['food', ['🍕', '🍔', '🍟', '🌮', '🍜', '🍛', '🍩', '🍰', '🍦', '🧋', '☕', '🍓', '🍉', '🥭', '🍫', '🍿']],
+    ['travel & nature', ['✈️', '🚗', '🚂', '🏕️', '🏖️', '⛰️', '🌊', '🌴', '🌸', '🌻', '🍂', '❄️', '🐶', '🐱', '🦋', '🐢', '🌍', '🗺️']],
+    ['cute', ['🎀', '💖', '🧸', '🌷', '💅', '💌', '🫧', '🦄', '🌼', '🍒', '🐰', '🩷']]
+  ];
   const WORD_STICKERS = [
-    { t: 'slay', c: '#ff5c8a' }, { t: 'main character', c: '#8d7bff' }, { t: 'core memory', c: '#ff9f43' },
-    { t: 'no cap', c: '#2ec4b6' }, { t: 'vibes ✨', c: '#f15bb5' }, { t: 'iconic', c: '#4361ee' },
-    { t: 'it’s giving', c: '#e76f51' }, { t: 'we move', c: '#06a77d' }
+    { t: 'W', c: '#2f9e44' }, { t: 'GG', c: '#1c7ed6' }, { t: 'let’s go!', c: '#f76707' }, { t: 'core memory', c: '#e8590c' },
+    { t: 'no cap', c: '#0c8599' }, { t: 'big day', c: '#5f3dc4' }, { t: 'proud of me', c: '#2b8a3e' }, { t: 'bruh', c: '#868e96' },
+    { t: 'vibes', c: '#c2255c' }, { t: 'iconic', c: '#364fc7' }, { t: 'main character', c: '#7048e8' }, { t: 'slay', c: '#e64980' },
+    { t: 'we move', c: '#087f5b' }, { t: 'mood', c: '#495057' }
+  ];
+
+  // Journal prompts: a different one every day, and you can shuffle for another.
+  const PROMPTS = [
+    'What made you smile today?', 'What’s one thing you learned today?', 'Describe today in three words, then explain them.',
+    'What are you looking forward to this week?', 'Who made your day better, and how?', 'What’s something you’re proud of lately?',
+    'If today was a movie, what would its title be?', 'What’s a small win you had today?', 'What’s been on your mind a lot recently?',
+    'Write about a place you’d love to be right now.', 'What would you tell yourself from one year ago?', 'What’s a song stuck in your head and why?',
+    'What’s one thing you want to do differently tomorrow?', 'List five things you’re grateful for.', 'What’s the best thing you ate today?',
+    'What challenged you today, and how did you handle it?', 'Describe your perfect weekend.', 'What’s a goal you’re working towards?',
+    'What’s something that annoyed you today? Let it out.', 'Write about a friend you appreciate.', 'What’s a memory that always makes you laugh?',
+    'What would your dream day look like, from morning to night?', 'What’s something new you tried recently?', 'How did you take care of yourself today?',
+    'What’s one thing you’d like to get better at?', 'If you could talk to anyone in the world today, who would it be?', 'What made today different from yesterday?',
+    'Write about something you’re worried about, and one thing you can do about it.', 'What’s a compliment you got (or want to give)?', 'What are three things that went right today?',
+    'What’s a habit you want to build?', 'Describe the view from where you’re sitting.', 'What’s a question you can’t stop thinking about?',
+    'Who do you want to be in five years?', 'What did you do today that future-you will thank you for?', 'What’s your current favourite thing, and why?',
+    'Write a short letter to yourself.', 'What’s something you changed your mind about?', 'What’s the funniest thing that happened this week?',
+    'What does a good day look like for you?', 'Rate today out of 10. What would have made it a 10?', 'What’s something you’re excited to learn?',
+    'Write about a time you were brave.', 'What’s draining your energy lately? What gives it back?', 'Plan tomorrow in three bullet points.'
   ];
 
   // ---------- Dates ----------
@@ -56,12 +84,23 @@
   // ---------- State ----------
   const prefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
   const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5, fertile: false });
-  const fresh = () => ({ v: 1, lastDate: dayKey(), mascot: 'sprout', theme: prefs().theme || 'auto', birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '', cycle: freshCycle() });
+  const freshPet = () => ({ xp: 0, happy: 70, bonusDay: '' });
+  const freshProfile = () => ({ gender: '', name: '', avatar: 'mascot', photo: '' });
+  const freshCovers = () => ({ front: { bg: 'leather-navy', items: [{ id: 'ct', k: 'txt', v: 'My Journal', x: 50, y: 30, r: 0, s: 1.4, c: '#f3e3c3', f: 'serif' }] }, back: { bg: 'leather-navy', items: [] } });
+  const fresh = () => ({
+    v: 1, lastDate: dayKey(), mascot: 'sprout', theme: prefs().theme || 'auto', palette: prefs().palette || 'classic', paperStyle: 'lined', font: 'hand',
+    birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '', cycle: freshCycle(), cycleOn: false,
+    pet: freshPet(), profile: freshProfile(), notify: false, notifyNames: false, doneLog: {}, covers: freshCovers(), junk: []
+  });
+  // Fills in anything missing from older saves.
+  const upgrade = (s) => ({ ...fresh(), ...s, pet: { ...freshPet(), ...(s.pet || {}) }, profile: { ...freshProfile(), ...(s.profile || {}) },
+    cycle: { ...freshCycle(), ...(s.cycle || {}) }, covers: s.covers && s.covers.front ? s.covers : freshCovers(),
+    cycleOn: s.cycleOn !== undefined ? !!s.cycleOn : !!(s.cycle && s.cycle.periods && s.cycle.periods.length) });
 
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.tasks)) return { ...fresh(), ...s };
+      if (s && Array.isArray(s.tasks)) return upgrade(s);
     } catch (e) { /* fall through */ }
     // First time on this phone: bring over tasks and mascot from Little Tasks, if it was used here.
     try {
@@ -84,7 +123,7 @@
       const box = JSON.parse(localStorage.getItem(ENC_KEY));
       if (box) s = JSON.parse(await Vault.decryptText(box));
     } catch (e) { s = null; }
-    if (s && Array.isArray(s.tasks)) { localStorage.removeItem(KEY); return { ...fresh(), ...s }; }
+    if (s && Array.isArray(s.tasks)) { localStorage.removeItem(KEY); return upgrade(s); }
     // Lock was switched on but the scrambled copy was never written (app closed mid-way): use the plain copy once.
     const plain = load();
     return plain;
@@ -95,7 +134,7 @@
   let saveChain = Promise.resolve();
 
   function save() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ theme: state.theme })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), theme: state.theme, palette: state.palette })); } catch (e) { /* ignore */ }
     if (!booted) return;
     if (!state.cycle) state.cycle = freshCycle();
     if (Vault.on) {
@@ -135,7 +174,7 @@
     const urls = new Map();
     const get = (id) => run('readonly', (s) => s.get(id));
     const raw = (id, v) => run('readwrite', (s) => s.put(v, id));
-    // A record is either a plain Blob, or {enc:1, iv, data, type} when the Me lock is on.
+    // A record is either a plain Blob, or {enc:1, iv, data, type} when the lock is on.
     const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc ? Vault.decryptBlob(rec) : null);
     return {
       async put(id, blob) {
@@ -153,6 +192,7 @@
         urls.set(id, u);
         return u;
       },
+      async clearAll() { this.forget(); await run('readwrite', (s) => s.clear()); },
       // Forget every unscrambled copy kept in memory (used when the lock closes).
       forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
       // Scramble (toEnc = true) or unscramble every stored file with the given key.
@@ -192,6 +232,13 @@
     const gap = Math.max(1, daysBetween(state.lastDate, today));
     const dailies = state.tasks.filter((t) => t.type === 'daily' && !t.keep);
     state.wilted = dailies.length > 0 && (gap > 1 || dailies.some((t) => !t.done));
+    // Buddy happiness: missed daily tasks make it sad, finishing them all cheers it up.
+    if (dailies.length) {
+      const missed = gap > 1 ? dailies.length : dailies.filter((t) => !t.done).length;
+      let change = missed === 0 ? 5 : -10 * missed;
+      if (gap > 1) change -= 15 * Math.min(gap - 1, 5);
+      state.pet.happy = clamp(state.pet.happy + change);
+    }
     state.tasks = state.tasks.filter((t) => {
       if (t.type === 'once') return !t.done;
       if (t.keep) { t.keep = false; return true; }
@@ -276,53 +323,92 @@
   });
 
   // ---------- Tabs ----------
-  // Five main tabs along the bottom. "Me" has its own row of small tabs (Today, Journal, Vibes, Cycle, Create).
-  let currentTab = 'me';
+  // One row of tabs along the bottom: Today, Journal, Vibes, Cycle (only if turned on) and Junk journal.
   let currentSub = 'today';
-  const tabListeners = [];
-  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
-    showTab(b.dataset.tab);
-    if (b.dataset.tab === 'me' && Vault.on && !Vault.unlocked && Vault.method === 'passkey') tryUnlock();
-  }));
-  function showTab(name) {
-    currentTab = name;
-    document.querySelectorAll('.tabbar button').forEach((b) => {
-      if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
-    document.querySelectorAll('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + name; });
-    if (name === 'me') showSub(currentSub, true);
-    tabListeners.forEach((fn) => fn(name));
-    scrollTo(0, 0);
-  }
   document.querySelectorAll('#meNav button').forEach((b) => b.addEventListener('click', () => showSub(b.dataset.sub)));
   function showSub(name, keepScroll) {
+    if (name === 'cycle' && booted && !state.cycleOn) name = 'today';
     currentSub = name;
     document.querySelectorAll('#meNav button').forEach((b) => {
       if (b.dataset.sub === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     document.querySelectorAll('.sub').forEach((t) => { t.hidden = t.id !== 'sub-' + name; });
     if (!booted) return;
-    if (name === 'journal') renderCalendar();
+    if (name === 'journal') { renderCalendar(); if (window.DayzyCreate) window.DayzyCreate.renderCoverMini(); }
     if (name === 'vibes') renderVibes();
     if (name === 'cycle') renderCycle();
-    if (name === 'create' && window.DayzyCreate) window.DayzyCreate.render();
+    if (name === 'junk' && window.DayzyCreate) window.DayzyCreate.renderJunk();
     if (!keepScroll) scrollTo(0, 0);
   }
 
-  // ---------- Theme ----------
+  // ---------- Themes ----------
+  // A colour theme (palette) for the whole app, on top of light / dark mode.
+  // Neutral colours are made from the palette's hue, so every theme has matching paper, cards and lines.
+  const PALETTES = [
+    { id: 'classic', name: 'Ink & paper', h: 40, s: 30, acc: '#2f5d8a', acc2: '#d99a2b', dAcc: '#7fb0e0', dAcc2: '#f0b54f' },
+    { id: 'ocean', name: 'Ocean', h: 195, s: 35, acc: '#0f7c8c', acc2: '#ff8a5b', dAcc: '#4cc3d3', dAcc2: '#ffa47f' },
+    { id: 'forest', name: 'Forest', h: 100, s: 22, acc: '#3f7d4f', acc2: '#c98a2b', dAcc: '#7fc58f', dAcc2: '#e2ab52' },
+    { id: 'sunset', name: 'Sunset', h: 25, s: 45, acc: '#d4552e', acc2: '#6a4c9c', dAcc: '#ff8a64', dAcc2: '#a98ce0' },
+    { id: 'midnight', name: 'Midnight', h: 235, s: 30, acc: '#5b55e0', acc2: '#18b394', dAcc: '#8f8bff', dAcc2: '#3fd8b6' },
+    { id: 'retro', name: 'Retro kraft', h: 35, s: 40, acc: '#b5532a', acc2: '#2a7f78', dAcc: '#e2875c', dAcc2: '#4fb5ad' },
+    { id: 'mono', name: 'Mono', h: 0, s: 0, acc: '#222222', acc2: '#7a7a7a', dAcc: '#f2f2f2', dAcc2: '#a8a8a8' },
+    { id: 'lavender', name: 'Lavender', h: 265, s: 35, acc: '#7357c4', acc2: '#e0739b', dAcc: '#a891ff', dAcc2: '#f29bbb' },
+    { id: 'blossom', name: 'Blossom', h: 345, s: 55, acc: '#e8608a', acc2: '#8d7bff', dAcc: '#ff8fab', dAcc2: '#a597ff' }
+  ];
+  const PAPERS = [['lined', '📏 Lined'], ['dotted', '⠿ Dotted'], ['grid', '▦ Grid'], ['plain', '▢ Plain']];
+  const FONTS = [['hand', 'Handwriting'], ['neat', 'Neat'], ['serif', 'Classic'], ['type', 'Typewriter']];
+  const paletteOf = (id) => PALETTES.find((p) => p.id === id) || PALETTES[0];
+  const isDark = () => state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  function paletteVars(p, dark) {
+    const h = p.h, s = p.s;
+    const hsl = (sat, l) => `hsl(${h} ${Math.round(sat)}% ${l}%)`;
+    if (!dark) return {
+      '--bg': hsl(s, 94), '--bg2': hsl(s * 0.9, 89), '--card': hsl(s * 1.2, 99), '--ink': hsl(s * 0.5, 15), '--muted': hsl(s * 0.3, 46),
+      '--line': hsl(s * 0.8, 86), '--accent': p.acc, '--accent-2': p.acc2, '--paper': hsl(s * 1.3, 98.5), '--paper-line': hsl(s * 0.9, 84),
+      '--paper-margin': `color-mix(in srgb, ${p.acc2} 55%, white)`, '--keep': p.acc2,
+      '--accent-soft': `color-mix(in srgb, ${p.acc} 14%, ${hsl(s * 1.2, 99)})`, '--keep-soft': `color-mix(in srgb, ${p.acc2} 18%, ${hsl(s * 1.2, 99)})`,
+      '--shadow': '0 4px 18px rgba(40, 35, 25, 0.08)'
+    };
+    return {
+      '--bg': hsl(s * 0.5, 9), '--bg2': hsl(s * 0.6, 13), '--card': hsl(s * 0.5, 14), '--ink': hsl(s * 0.4, 93), '--muted': hsl(s * 0.3, 64),
+      '--line': hsl(s * 0.4, 23), '--accent': p.dAcc, '--accent-2': p.dAcc2, '--paper': hsl(s * 0.5, 16), '--paper-line': hsl(s * 0.4, 27),
+      '--paper-margin': `color-mix(in srgb, ${p.dAcc2} 40%, black)`, '--keep': p.dAcc2,
+      '--accent-soft': `color-mix(in srgb, ${p.dAcc} 22%, ${hsl(s * 0.5, 14)})`, '--keep-soft': `color-mix(in srgb, ${p.dAcc2} 22%, ${hsl(s * 0.5, 14)})`,
+      '--shadow': '0 4px 18px rgba(0, 0, 0, 0.35)'
+    };
+  }
   const THEME_ICON = { auto: '🌓', light: '☀️', dark: '🌙' };
   function applyTheme() {
     const root = document.documentElement;
     if (state.theme === 'auto') delete root.dataset.theme; else root.dataset.theme = state.theme;
+    const dark = isDark();
+    const vars = paletteVars(paletteOf(state.palette), dark);
+    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    root.style.colorScheme = dark ? 'dark' : 'light';
     $('themeBtn').textContent = THEME_ICON[state.theme];
     document.querySelectorAll('#themeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state.theme)));
-    const dark = state.theme === 'dark' || (state.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#1b1724' : '#fdf1ea';
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim() || (dark ? '#16181d' : '#f3efe6');
+    const ta = $('pageText');
+    ta.className = `paper-${state.paperStyle || 'lined'} font-${state.font || 'hand'}`;
   }
   function setTheme(t) { state.theme = t; save(); applyTheme(); }
   $('themeBtn').addEventListener('click', () => setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[state.theme]));
   document.querySelectorAll('#themeSeg button').forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.v)));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+  function paletteButtons(box, onPick) {
+    box.replaceChildren(...PALETTES.map((p) => {
+      const b = el('button', 'pal');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.palette === p.id));
+      b.setAttribute('aria-label', p.name + ' theme');
+      const sw = el('span', 'pal-sw');
+      sw.style.background = `linear-gradient(135deg, hsl(${p.h} ${p.s}% 92%) 0 40%, ${p.acc} 40% 72%, ${p.acc2} 72%)`;
+      b.append(sw, el('small', '', p.name));
+      b.addEventListener('click', () => { state.palette = p.id; save(); applyTheme(); onPick(); });
+      return b;
+    }));
+  }
 
   // ---------- Mood buttons ----------
   function moodRow(box, current, onPick) {
@@ -336,6 +422,48 @@
       b.addEventListener('click', () => onPick(current === m.id ? '' : m.id));
       return b;
     }));
+  }
+
+  // ---------- Buddy: mascot or your own photo, with XP levels (from Little Tasks pet mode) ----------
+  const xpForLevel = (lvl) => 50 + (lvl - 1) * 25;
+  function levelInfo(xp) {
+    let lvl = 1, rest = xp;
+    while (rest >= xpForLevel(lvl)) { rest -= xpForLevel(lvl); lvl++; }
+    return { lvl, into: rest, need: xpForLevel(lvl) };
+  }
+  const STAGES = [
+    { min: 1, name: 'Baby', scale: 0.8 }, { min: 3, name: 'Kid', scale: 0.9 }, { min: 6, name: 'Buddy', scale: 1 },
+    { min: 10, name: 'Hero', scale: 1.08, badge: '✨' }, { min: 15, name: 'Legend', scale: 1.15, badge: '👑' }
+  ];
+  const stageFor = (lvl) => STAGES.filter((s) => lvl >= s.min).pop();
+  const clamp = (n) => Math.max(0, Math.min(100, n));
+  // Lines used when you pick your own photo instead of a mascot.
+  const SELF = {
+    empty: ['Add a task and let’s get going.', 'Fresh page. What’s the plan today?'],
+    start: ['Let’s do this. One task at a time.', 'Today’s list is ready when you are.'],
+    some: ['{left} to go. You’re on a roll!', 'Nice! {left} left.'],
+    done: ['All done! Legend behaviour 🏆', 'Everything ticked. Go enjoy your day.'],
+    tap: ['Hey, that’s you! 👋', 'Looking good today.', 'Keep going!'],
+    wilt: ['Yesterday got away from us. Fresh start today 💪']
+  };
+  const usePhoto = () => state.profile.avatar === 'photo' && !!state.profile.photo;
+  function addXp(n) {
+    const before = levelInfo(state.pet.xp).lvl;
+    state.pet.xp = Math.max(0, state.pet.xp + n);
+    const after = levelInfo(state.pet.xp).lvl;
+    if (after > before) {
+      const st = stageFor(after);
+      const who = usePhoto() ? (state.profile.name || 'You') : (MASCOTS[state.mascot] || MASCOTS.sprout).name;
+      setTimeout(() => { confetti(['🎉', '⭐']); bounce(); toast(STAGES.some((s) => s.min === after) ? `${who} reached ${st.name}! (Level ${after}) 🎉` : `${who} reached level ${after}! 🎉`); }, 250);
+    }
+  }
+  // Shows the buddy (mascot face or your photo) in a box. Used for the logo and the settings preview.
+  async function drawAvatar(box, face) {
+    if (usePhoto() && booted) {
+      const u = await media.url(state.profile.photo);
+      if (u) { const img = el('img'); img.alt = ''; img.src = u; box.replaceChildren(img); return; }
+    }
+    box.textContent = face || (MASCOTS[state.mascot] || MASCOTS.sprout).emoji;
   }
 
   // ================= TODAY =================
@@ -379,29 +507,74 @@
     moodRow($('todayMoods'), (peekDay(tk) || {}).mood, (m) => { getDay(tk).mood = m; save(); renderToday(); if (m) toast(`${moodOf(m).e} logged for today`); });
     $('bdayBanner').hidden = !isBirthday(tk);
     renderMascot();
+    renderLive();
+  }
+
+  // Live tracker line at the top of Today: progress, next task and time until reset.
+  function renderLive() {
+    const total = state.tasks.length, done = state.tasks.filter((t) => t.done).length;
+    const next = state.tasks.find((t) => !t.done && t.type === 'daily') || state.tasks.find((t) => !t.done);
+    const now = new Date();
+    const mins = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 60000));
+    const left = `${Math.floor(mins / 60)}h ${mins % 60}m`;
+    let text;
+    if (!booted) text = '';
+    else if (!total) text = 'Live: add a task and your progress shows up here';
+    else if (done === total) text = `Live: all ${total} done today 🎉 · resets in ${left}`;
+    else text = `Live: ${done}/${total} done · next: ${next.text} · ${left} left today`;
+    $('liveText').textContent = text;
+    $('liveStrip').classList.toggle('all-done', total > 0 && done === total);
+    $('liveStrip').hidden = !text;
   }
 
   function renderMascot(forceNew) {
     const m = MASCOTS[state.mascot] || MASCOTS.sprout;
+    const lines = usePhoto() ? SELF : m;
     const total = state.tasks.length;
     const done = state.tasks.filter((t) => t.done).length;
     const left = total - done;
     const mood = total === 0 ? 'empty' : done === 0 ? 'start' : left === 0 ? 'done' : 'some';
     const best = Math.max(0, ...state.tasks.filter((t) => t.type === 'daily').map((t) => (t.streak || 0) + (t.done ? 1 : 0)));
     const wilted = !!state.wilted && mood !== 'done';
-    $('mascot').textContent = (m.face && m.face(mood, { best, wilted })) || m.emoji;
-    $('mascotName').textContent = m.name;
+    const { lvl, into, need } = levelInfo(state.pet.xp);
+    const stage = stageFor(lvl);
+    const happy = state.pet.happy;
+    const hour = new Date().getHours();
+    const sleepy = (hour >= 22 || hour < 6) && !usePhoto();
+    const faceTxt = (m.face && m.face(mood, { best, wilted })) || m.emoji;
+    const face = $('mascotFace');
+    if (usePhoto()) drawAvatar(face); else face.textContent = faceTxt;
+    face.classList.toggle('photo', usePhoto());
+    face.style.setProperty('--grow', usePhoto() ? 1 : stage.scale);
+    $('mascotBadge').textContent = stage.badge || '';
+    $('mascotZzz').hidden = !sleepy || mood === 'done';
+    const box = $('mascot');
+    box.classList.toggle('sad', happy < 30 && mood !== 'done');
+    box.classList.toggle('sleepy', sleepy && mood !== 'done');
+    box.classList.toggle('glow', mood === 'done');
+    const who = usePhoto() ? (state.profile.name || 'You') : (state.profile.name ? `${state.profile.name}’s ${m.name}` : m.name);
+    $('mascotName').textContent = `${who} · Lv ${lvl} ${stage.name}`;
+    const hearts = Math.ceil(happy / 20);
+    $('petHearts').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts);
+    $('petHearts').setAttribute('aria-label', `Happiness ${happy} out of 100`);
+    $('petXp').textContent = `${into}/${need} XP`;
+    $('xpFill').style.width = `${(into / need) * 100}%`;
     const lineKey = mood + (wilted ? '-wilt' : '');
     if (forceNew || lineKey !== lastMood || !lastLine) {
-      lastLine = pick(wilted && m.wilt && mood !== 'empty' ? m.wilt : m[mood]);
-      if (mood === 'done' && lastMood && lastMood !== 'done') { bounce(); confetti(['🎉', m.emoji]); }
+      lastLine = pick(wilted && lines.wilt && mood !== 'empty' ? lines.wilt : lines[mood]);
+      if (mood === 'done' && lastMood && !lastMood.startsWith('done')) { bounce(); confetti(['🎉', usePhoto() ? '⭐' : m.emoji]); }
     }
     lastMood = lineKey;
-    $('mascotLine').textContent = lastLine.replace('{left}', left);
+    const sadLine = happy < 30 && mood !== 'done' && mood !== 'empty' ? ' (feeling a bit low… a task would cheer me up)' : '';
+    $('mascotLine').textContent = lastLine.replace('{left}', left) + sadLine;
     $('barFill').style.width = total ? `${(done / total) * 100}%` : '0';
+    drawAvatar($('logoAv'), faceTxt);
+    scheduleNotify();
   }
 
-  function bounce() { const e = $('mascot'); e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); }
+  function animate(cls) { const e = $('mascot'); e.classList.remove('bounce', 'hop'); void e.offsetWidth; e.classList.add(cls); }
+  const bounce = () => animate('bounce');
+  const hop = () => animate('hop');
 
   function updateCountdown() {
     const now = new Date();
@@ -409,10 +582,28 @@
     const mins = Math.max(0, Math.ceil((midnight - now) / 60000));
     const h = Math.floor(mins / 60), mm = mins % 60;
     $('countdown').textContent = `Daily tasks reset in ${h ? h + 'h ' : ''}${mm}m`;
+    if (booted) renderLive();
   }
 
   const findTask = (id) => state.tasks.find((t) => t.id === id);
-  function toggleTask(id) { const t = findTask(id); if (!t) return; t.done = !t.done; save(); renderToday(); }
+  function toggleTask(id) {
+    const t = findTask(id); if (!t) return;
+    const today = dayKey();
+    t.done = !t.done;
+    // XP, happiness and the done-count for the monthly magazine. Unticking takes them back.
+    if (t.done && t.xpOn !== today) {
+      t.xpOn = today; state.pet.happy = clamp(state.pet.happy + 8); addXp(10);
+      state.doneLog[today] = (state.doneLog[today] || 0) + 1;
+    } else if (!t.done && t.xpOn === today) {
+      t.xpOn = ''; state.pet.happy = clamp(state.pet.happy - 8); addXp(-10);
+      state.doneLog[today] = Math.max(0, (state.doneLog[today] || 1) - 1);
+    }
+    const allDone = state.tasks.length > 0 && state.tasks.every((x) => x.done);
+    if (allDone && state.pet.bonusDay !== today) { state.pet.bonusDay = today; addXp(15); }
+    else if (!allDone && state.pet.bonusDay === today && !t.done) { state.pet.bonusDay = ''; addXp(-15); }
+    save(); renderToday();
+    if (t.done && !allDone) hop();
+  }
   function toggleKeep(id) {
     const t = findTask(id); if (!t) return;
     t.keep = !t.keep; save(); renderToday();
@@ -439,11 +630,80 @@
   $('mascot').addEventListener('click', () => {
     const m = MASCOTS[state.mascot] || MASCOTS.sprout;
     bounce();
-    $('mascotLine').textContent = pick(m.tap);
+    $('mascotLine').textContent = pick(usePhoto() ? SELF.tap : m.tap);
     setTimeout(() => renderMascot(true), 2200);
   });
 
   $('writeTodayBtn').addEventListener('click', () => openPage(dayKey()));
+
+  // ---------- Live progress notification (from Little Tasks) ----------
+  // Shown by the phone itself. The page leaves a small snapshot for the offline helper (sw.js).
+  // With the lock on, task names are never put in the snapshot.
+  const NOTE_CACHE = 'lore-settings';
+  const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator && 'caches' in window;
+  let notifyTimer = null;
+  function scheduleNotify() { clearTimeout(notifyTimer); notifyTimer = setTimeout(updateNotification, 400); }
+  async function updateNotification() {
+    if (!canNotify() || !booted) return;
+    try {
+      const m = MASCOTS[state.mascot] || MASCOTS.sprout;
+      const { lvl } = levelInfo(state.pet.xp);
+      const hearts = Math.ceil(state.pet.happy / 20);
+      const names = !!state.notifyNames && !Vault.on;
+      const snap = {
+        enabled: !!state.notify && Notification.permission === 'granted', names, date: dayKey(),
+        mascotId: state.mascot, name: usePhoto() ? (state.profile.name || 'You') : m.name, lvl, stage: stageFor(lvl).name,
+        hearts: '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts),
+        tasks: state.tasks.map((t) => ({ id: t.id, text: names ? t.text : '', type: t.type, done: !!t.done }))
+      };
+      await (await caches.open(NOTE_CACHE)).put('snapshot', new Response(JSON.stringify(snap)));
+      const reg = await navigator.serviceWorker.ready;
+      if (snap.enabled) { if (reg.active) reg.active.postMessage({ type: 'notify' }); }
+      else (await reg.getNotifications({ tag: 'progress' })).forEach((n) => n.close());
+    } catch (e) { /* notifications are optional */ }
+  }
+  async function applyFromNotification() {
+    if (!canNotify() || !booted) return;
+    try {
+      const c = await caches.open(NOTE_CACHE);
+      const r = await c.match('pending');
+      if (r) {
+        const list = await r.json();
+        await c.delete('pending');
+        const today = dayKey();
+        list.forEach((p) => { const t = findTask(p.id); if (t && !t.done && p.date === today) toggleTask(p.id); });
+      }
+      if (await c.match('notif-off')) { await c.delete('notif-off'); state.notify = false; save(); renderNotifUI(); }
+    } catch (e) { /* ignore */ }
+  }
+  function renderNotifUI() {
+    const btn = $('notifBtn'), st = $('notifStatus');
+    $('notifNames').checked = !!state.notifyNames && !Vault.on;
+    $('notifNames').disabled = Vault.on;
+    if (!canNotify()) { btn.disabled = true; st.textContent = 'This browser can’t show notifications. On iPhone, add the app to your Home Screen first.'; return; }
+    const on = state.notify && Notification.permission === 'granted';
+    btn.textContent = on ? '🔕 Turn off' : '🔔 Turn on';
+    st.textContent = Notification.permission === 'denied' ? 'Notifications are blocked for this app. Allow them in your phone’s settings.'
+      : (on ? 'On. Swipe it away anytime, or tap “Turn off” on it.' : 'Off.') + (Vault.on ? ' Task names stay hidden while the lock is on.' : '');
+  }
+  $('notifBtn').addEventListener('click', async () => {
+    if (!canNotify()) return;
+    if (state.notify && Notification.permission === 'granted') { state.notify = false; save(); renderNotifUI(); updateNotification(); return; }
+    const perm = await Notification.requestPermission();
+    state.notify = perm === 'granted';
+    save(); renderNotifUI(); updateNotification();
+    if (state.notify) {
+      toast('Live progress notification is on 🔔');
+      try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.register('refresh-progress', { minInterval: 6 * 3600 * 1000 }); } catch (e) { /* optional */ }
+    }
+  });
+  $('notifNames').addEventListener('change', (e) => { state.notifyNames = e.target.checked; save(); updateNotification(); });
+
+  // Tells the offline helper which mascot to use for the home screen icon.
+  function syncIcon() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then((reg) => { if (reg.active) reg.active.postMessage({ type: 'mascot', id: state.mascot }); }).catch(() => {});
+  }
 
   // ================= JOURNAL CALENDAR =================
   let viewMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
@@ -533,9 +793,27 @@
     ta.value = d.text;
     growText();
     moodRow($('pageMoods'), d.mood, (m) => { getDay(pageKey).mood = m; save(); renderPage(); refreshBehind(); });
+    renderPrompt();
     renderMedia(d);
     renderStickers();
   }
+
+  // ----- Prompts -----
+  let promptShift = 0;
+  const promptFor = (k) => {
+    let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+    return PROMPTS[(x + promptShift) % PROMPTS.length];
+  };
+  function renderPrompt() { $('promptText').textContent = promptFor(pageKey); }
+  $('promptShuffle').addEventListener('click', () => { promptShift = (promptShift + 1 + Math.floor(Math.random() * 7)) % PROMPTS.length; renderPrompt(); });
+  $('promptUse').addEventListener('click', () => {
+    const ta = $('pageText');
+    const q = promptFor(pageKey);
+    ta.value = ta.value.trim() ? `${ta.value.replace(/\s+$/, '')}\n\n${q}\n` : `${q}\n`;
+    getDay(pageKey).text = ta.value; save(); growText();
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    refreshBehind();
+  });
 
   function refreshBehind() { renderToday(); if (currentSub === 'journal') renderCalendar(); if (currentSub === 'vibes') renderVibes(); }
 
@@ -706,8 +984,10 @@
       b.addEventListener('click', () => addSticker(def));
       return b;
     };
-    parts.push(el('p', 'tray-sub', 'cute'));
-    EMOJI_STICKERS.forEach((e) => parts.push(button('', e, { k: 'e', v: e }, 'Sticker ' + e)));
+    STICKER_PACKS.forEach(([name, list]) => {
+      parts.push(el('p', 'tray-sub', name));
+      list.forEach((e) => parts.push(button('', e, { k: 'e', v: e }, 'Sticker ' + e)));
+    });
     parts.push(el('p', 'tray-sub', 'words'));
     WORD_STICKERS.forEach((w) => parts.push(button('w', w.t, { k: 'w', v: w.t, c: w.c }, 'Sticker ' + w.t)));
     parts.push(el('p', 'tray-sub', 'your stickers'));
@@ -800,14 +1080,21 @@
       return;
     }
     try {
+      // Ask for the camera's normal wide picture (not a cropped portrait size), so it isn't zoomed in.
       rec.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: rec.facing, width: { ideal: 720 }, height: { ideal: 1280 } },
+        video: { facingMode: rec.facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: true
       });
     } catch (err) {
       $('recMsg').textContent = 'Camera blocked. Allow camera and microphone for this site in your browser settings.';
       return;
     }
+    // Zoom all the way out if the phone lets us.
+    try {
+      const track = rec.stream.getVideoTracks()[0];
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (caps.zoom) await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+    } catch (e) { /* not supported */ }
     rec.video.srcObject = rec.stream;
     await rec.video.play().catch(() => {});
     $('recMsg').hidden = true;
@@ -829,6 +1116,10 @@
   function drawLoop() {
     const cv = $('recCanvas');
     const ctx = cv.getContext('2d');
+    // Keep the canvas the same shape as the camera picture (no stretching or cropping).
+    if (rec.video.videoWidth && (cv.width !== rec.video.videoWidth || cv.height !== rec.video.videoHeight) && !rec.recorder) {
+      cv.width = rec.video.videoWidth; cv.height = rec.video.videoHeight;
+    }
     const w = cv.width, h = cv.height, u = Math.min(w, h);
     ctx.save();
     if (rec.facing === 'user') { ctx.translate(w, 0); ctx.scale(-1, 1); }
@@ -1218,11 +1509,12 @@
   function showLocked(locked) {
     $('meLock').hidden = !locked;
     $('meBody').hidden = locked;
+    document.body.classList.toggle('app-locked', locked);
     if (!locked) return;
     const pin = Vault.method === 'pin';
     $('unlockBtn').hidden = pin;
     $('lockPad').hidden = !pin;
-    $('lockHint').textContent = pin ? 'Enter your Dayzy PIN to open your journal, tasks and cycle.' : 'Use Face ID, your fingerprint or your phone passcode.';
+    $('lockHint').textContent = pin ? 'Enter your PIN to open your journal and tasks.' : 'Use Face ID, your fingerprint or your phone passcode.';
     if (pin) pinPad($('lockPad'), async (code) => { if (!(await Vault.unlockPin(code))) return false; await afterUnlock(); return true; });
   }
 
@@ -1240,9 +1532,10 @@
     state = await loadAsync();
     booted = true;
     rollover(); save(); lastLine = '';
-    applyTheme(); renderToday(); updateCountdown();
+    applyTheme(); applyProfile(); renderToday(); updateCountdown();
     showLocked(false); showSub(currentSub, true);
     if (!$('settingsSheet').hidden) renderSettings();
+    applyFromNotification(); updateNotification();
   }
 
   Vault.onLock(() => {
@@ -1256,7 +1549,7 @@
     ['calGrid', 'pixels', 'pageMedia', 'stickerLayer', 'cycGrid', 'cycHist', 'trayGrid'].forEach((id) => $(id).replaceChildren());
     $('pageText').value = '';
     if (window.DayzyCreate) window.DayzyCreate.clear();
-    renderToday(); showLocked(true);
+    renderToday(); $('logoAv').textContent = '🔒'; showLocked(true);
   });
 
   async function turnLockOn() {
@@ -1280,11 +1573,11 @@
     localStorage.removeItem(KEY);
     renderSettings();
     confetti(['🔒', '✨']);
-    toast('🔒 Me is locked and scrambled on this phone.');
+    toast('🔒 Locked and scrambled on this phone.');
   }
 
   async function turnLockOff() {
-    if (!Vault.unlocked) { toast('Unlock Me first.'); return; }
+    if (!Vault.unlocked) { toast('Unlock first.'); return; }
     if (!confirm('Turn off the lock? Your journal, tasks, cycle, photos and videos will be stored unscrambled again.')) return;
     const key = Vault.key;
     await saveChain;
@@ -1297,19 +1590,19 @@
   }
 
   $('lockToggle').addEventListener('click', () => (Vault.on ? turnLockOff() : turnLockOn()));
-  $('lockNow').addEventListener('click', () => { closeSheet(); setTimeout(() => { Vault.lock(); showTab('me'); }, 50); });
+  $('lockNow').addEventListener('click', () => { closeSheet(); setTimeout(() => Vault.lock(), 50); });
   $('lockTimeout').addEventListener('change', (e) => { Vault.timeout = +e.target.value; });
 
   // ================= SETTINGS =================
   function renderSettings() {
-    // Settings that hold private stuff only show when Me is open.
+    // Settings that hold private stuff only show when the app is unlocked.
     document.querySelectorAll('.me-only').forEach((n) => { n.hidden = !booted; });
     $('settingsLockedNote').hidden = booted;
-    if (booted) { renderPicker(); renderBirthday(); }
+    if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); }
     const on = Vault.on;
-    $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open Me.'
-      : Vault.method === 'passkey' ? 'On. Me opens with Face ID, your fingerprint or your phone passcode. Everything in Me is scrambled on this phone.'
-        : 'On. Me opens with your Dayzy PIN. Everything in Me is scrambled on this phone.';
+    $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open the app.'
+      : Vault.method === 'passkey' ? 'On. Opens with Face ID, your fingerprint or your phone passcode. Everything is scrambled on this phone.'
+        : 'On. Opens with your PIN. Everything is scrambled on this phone.';
     $('lockToggle').textContent = on ? 'Turn lock off' : '🔒 Turn lock on';
     $('lockToggle').disabled = on && !booted;
     $('lockNow').hidden = !on || !booted;
@@ -1319,17 +1612,110 @@
   $('settingsBtn').addEventListener('click', () => { renderSettings(); openSheet($('settingsSheet')); });
   $('settingsClose').addEventListener('click', closeSheet);
 
-  function renderPicker() {
-    const box = $('mascotPicker');
+  function mascotButtons(box, onPick) {
     box.replaceChildren(...Object.entries(MASCOTS).map(([id, m]) => {
       const b = el('button');
       b.type = 'button';
-      b.setAttribute('aria-pressed', String(id === state.mascot));
+      b.setAttribute('aria-pressed', String(id === state.mascot && !usePhoto()));
       b.append(el('span', 'emo', m.emoji), el('span', 'nm', m.name));
-      b.addEventListener('click', () => { state.mascot = id; save(); lastLine = ''; renderPicker(); renderToday(); bounce(); });
+      b.addEventListener('click', () => {
+        const changed = state.mascot !== id;
+        state.mascot = id; state.profile.avatar = 'mascot';
+        save(); lastLine = ''; renderToday(); bounce(); syncIcon(); onPick();
+        if (changed) toast(`${m.name} is your buddy, logo and app icon now. The home screen icon can take up to a day to change.`);
+      });
       return b;
     }));
   }
+  function renderPicker() { mascotButtons($('mascotPicker'), () => { renderPicker(); renderProfileUI(); }); }
+
+  // ----- Profile: name, own photo, girl / boy, period tracker on or off -----
+  function applyProfile() {
+    $('cycleTab').hidden = !state.cycleOn;
+    $('meNav').style.setProperty('--tabs', state.cycleOn ? 5 : 4);
+    if (currentSub === 'cycle' && !state.cycleOn) showSub('today');
+  }
+  function setGender(g) {
+    state.profile.gender = g;
+    state.cycleOn = g === 'girl';
+    save(); applyProfile();
+  }
+  async function setPhoto(file) {
+    try {
+      const blob = await shrinkImage(file, 400);
+      const id = 'a_' + uid();
+      await media.put(id, blob);
+      if (state.profile.photo) media.del(state.profile.photo).catch(() => {});
+      state.profile.photo = id; state.profile.avatar = 'photo';
+      save(); lastLine = ''; renderToday();
+      return true;
+    } catch (e) { toast('Couldn’t use that photo.'); return false; }
+  }
+  function renderProfileUI() {
+    drawAvatar($('profileAv'));
+    $('profileName').value = state.profile.name;
+    document.querySelectorAll('#avatarSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (usePhoto() ? 'photo' : 'mascot'))));
+    $('photoPickRow').hidden = !(state.profile.avatar === 'photo');
+    document.querySelectorAll('#genderSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state.profile.gender)));
+    $('cycleToggle').checked = !!state.cycleOn;
+  }
+  $('profileName').addEventListener('input', (e) => { state.profile.name = e.target.value.trim().slice(0, 24); save(); renderMascot(); });
+  document.querySelectorAll('#avatarSeg button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.v === 'photo' && !state.profile.photo) { state.profile.avatar = 'photo'; renderProfileUI(); $('avatarInput').click(); return; }
+    state.profile.avatar = b.dataset.v; save(); lastLine = ''; renderToday(); renderProfileUI(); renderPicker();
+  }));
+  $('avatarInput').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (f && await setPhoto(f)) { renderProfileUI(); renderPicker(); toast('📷 Your photo is your buddy now'); }
+  });
+  document.querySelectorAll('#genderSeg button').forEach((b) => b.addEventListener('click', () => {
+    setGender(b.dataset.v); renderProfileUI();
+    toast(b.dataset.v === 'girl' ? '🩸 Period tracker is on (Cycle tab). You can hide it below.' : 'Period tracker is hidden. You can turn it back on below.');
+  }));
+  $('cycleToggle').addEventListener('change', (e) => { state.cycleOn = e.target.checked; save(); applyProfile(); });
+
+  // ----- Look: palette, paper, writing style -----
+  function renderLookUI() {
+    paletteButtons($('paletteGrid'), renderLookUI);
+    const seg = (box, list, cur, onPick) => box.replaceChildren(...list.map(([v, label]) => {
+      const b = el('button', '', label); b.type = 'button';
+      b.setAttribute('aria-pressed', String(v === cur));
+      b.addEventListener('click', () => { onPick(v); renderLookUI(); });
+      return b;
+    }));
+    seg($('paperSeg'), PAPERS, state.paperStyle, (v) => { state.paperStyle = v; save(); applyTheme(); });
+    seg($('fontSeg'), FONTS, state.font, (v) => { state.font = v; save(); applyTheme(); });
+  }
+
+  // ================= FIRST-TIME SETUP =================
+  function showStep(n) { document.querySelectorAll('.ob-step').forEach((x) => { x.hidden = x.dataset.step !== String(n); }); }
+  function startOnboarding() {
+    $('onboard').hidden = false;
+    document.body.classList.add('locked');
+    showStep(1);
+  }
+  document.querySelectorAll('.ob-choice').forEach((b) => b.addEventListener('click', () => {
+    setGender(b.dataset.gender);
+    const drawStep2 = () => {
+      paletteButtons($('obPalettes'), drawStep2);
+      mascotButtons($('obMascots'), drawStep2);
+    };
+    drawStep2();
+    showStep(2);
+  }));
+  $('obPhoto').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (f && await setPhoto(f)) { toast('📷 Got it! Your photo will be your buddy.'); document.querySelectorAll('#obMascots button').forEach((x) => x.setAttribute('aria-pressed', 'false')); }
+  });
+  $('obName').addEventListener('input', (e) => { state.profile.name = e.target.value.trim().slice(0, 24); save(); });
+  $('obDone').addEventListener('click', () => {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), onboarded: true })); } catch (e) { /* ignore */ }
+    $('onboard').hidden = true;
+    document.body.classList.remove('locked');
+    lastLine = ''; renderToday(); showSub('today');
+    confetti(['✨', '⭐']);
+    toast(state.profile.name ? `Welcome, ${state.profile.name}! 👋` : 'Welcome! 👋');
+  });
 
   function renderBirthday() {
     const [bm, bd] = state.birthday ? state.birthday.split('-') : ['', ''];
@@ -1362,7 +1748,7 @@
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `dayzy-backup-${dayKey()}.json`;
+    a.download = `lore-backup-${dayKey()}.json`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -1411,6 +1797,19 @@
         if (+c.plen >= 2 && +c.plen <= 10) cycle.plen = +c.plen;
         cycle.fertile = !!c.fertile;
       }
+      // Covers and junk journal pages: keep stickers, words, text and tape (photos aren't in backups).
+      const cleanBoard = (b) => {
+        if (!b || typeof b !== 'object') return null;
+        const items = Array.isArray(b.items) ? b.items.filter((i) => i && ['e', 'w', 'txt', 'tape'].includes(i.k) && typeof i.v === 'string').slice(0, 200)
+          .map((i) => ({ id: uid(), k: i.k, v: i.v.slice(0, 300), x: Math.min(100, Math.max(0, +i.x || 50)), y: Math.min(100, Math.max(0, +i.y || 50)),
+            r: +i.r || 0, s: Math.min(5, Math.max(0.2, +i.s || 1)), c: typeof i.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(i.c) ? i.c : undefined,
+            f: ['hand', 'serif', 'mono', 'bold', 'neat'].includes(i.f) ? i.f : undefined, w: Math.min(90, Math.max(5, +i.w || 30)) })) : [];
+        return { bg: typeof b.bg === 'string' && /^[a-z0-9-]{1,30}$/.test(b.bg) ? b.bg : 'kraft', items };
+      };
+      const covers = freshCovers();
+      if (data.covers) { const f = cleanBoard(data.covers.front), bk = cleanBoard(data.covers.back); if (f) covers.front = f; if (bk) covers.back = bk; }
+      const junk = Array.isArray(data.junk) ? data.junk.map((pg) => ({ id: uid(), at: dk(pg && pg.at) ? pg.at : dayKey(), board: cleanBoard(pg && pg.board) })).filter((pg) => pg.board).slice(0, 200) : [];
+      const prof = data.profile || {};
       const n = Object.keys(days).length;
       if (!confirm(`Replace everything with this backup? (${tasks.length} tasks, ${n} journal days)`)) return;
       state = {
@@ -1419,18 +1818,24 @@
         theme: ['auto', 'light', 'dark'].includes(data.theme) ? data.theme : state.theme,
         birthday: /^\d{2}-\d{2}$/.test(data.birthday) ? data.birthday : '',
         lastDate: /^\d{4}-\d{2}-\d{2}$/.test(data.lastDate) ? data.lastDate : dayKey(),
-        tasks, days, cycle
+        tasks, days, cycle, covers, junk,
+        palette: PALETTES.some((x) => x.id === data.palette) ? data.palette : state.palette,
+        paperStyle: PAPERS.some(([v]) => v === data.paperStyle) ? data.paperStyle : 'lined',
+        font: FONTS.some(([v]) => v === data.font) ? data.font : 'hand',
+        cycleOn: data.cycleOn !== undefined ? !!data.cycleOn : cycle.periods.length > 0,
+        profile: { ...freshProfile(), gender: ['girl', 'boy'].includes(prof.gender) ? prof.gender : state.profile.gender, name: typeof prof.name === 'string' ? prof.name.slice(0, 24) : '' },
+        pet: data.pet && Number.isFinite(data.pet.xp) ? { xp: Math.max(0, data.pet.xp), happy: clamp(Number(data.pet.happy) || 70), bonusDay: String(data.pet.bonusDay || '') } : freshPet(),
+        notify: state.notify, notifyNames: state.notifyNames
       };
-      rollover(); save(); lastLine = ''; applyTheme(); renderToday(); renderPicker(); renderBirthday();
+      rollover(); save(); lastLine = ''; applyTheme(); applyProfile(); renderToday(); renderPicker(); renderBirthday(); syncIcon();
       toast('Backup restored ✓');
-    } catch (err) { toast('That file isn’t a Dayzy backup.'); }
+    } catch (err) { toast('That file isn’t a backup from this app.'); }
   });
 
   $('wipeBtn').addEventListener('click', () => {
     if (!confirm('Delete EVERYTHING: tasks, journal pages, photos and videos? This can’t be undone.')) return;
-    const ids = [...state.customStickers, ...Object.values(state.days).flatMap((d) => d.media.map((m) => m.id))];
-    ids.forEach((id) => media.del(id).catch(() => {}));
-    state = { ...fresh(), mascot: state.mascot, theme: state.theme };
+    media.clearAll().catch(() => {});
+    state = { ...fresh(), mascot: state.mascot, theme: state.theme, palette: state.palette, profile: { ...freshProfile(), gender: state.profile.gender, name: state.profile.name }, cycleOn: state.cycleOn };
     save(); lastLine = ''; renderToday(); renderPicker(); renderBirthday();
     toast('All cleared. Fresh start 🌱');
   });
@@ -1441,36 +1846,41 @@
     updateCountdown();
   }
 
-  // Little helpers other files (create.js, social.js) use.
+  // Little helpers create.js uses (diary covers, junk journal, monthly magazine).
   window.Dayzy = {
-    MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, shrinkImage, uid, pick,
+    MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, addDays, shrinkImage, uid, pick, STICKER_PACKS, WORD_STICKERS,
     get unlocked() { return booted; },
-    todayMood: () => (booted ? (peekDay(dayKey()) || {}).mood || '' : ''),
-    journalPhotos(prefix = '') {
-      if (!booted) return [];
-      return Object.entries(state.days).filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? 1 : -1))
-        .flatMap(([k, d]) => d.media.filter((m) => m.kind === 'photo').map((m) => ({ day: k, id: m.id })));
-    },
-    monthSummary(prefix) {
-      const days = booted ? Object.entries(state.days).filter(([k]) => k.startsWith(prefix)).map(([, d]) => d) : [];
+    get state() { return state; },
+    save,
+    media,
+    get customStickers() { return booted ? state.customStickers : []; },
+    // Everything the monthly magazine needs for one month ("YYYY-MM").
+    monthStats(prefix) {
+      const entries = booted ? Object.entries(state.days).filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
       const counts = {};
-      days.forEach((d) => { if (d.mood) counts[d.mood] = (counts[d.mood] || 0) + 1; });
-      const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-      const sentences = days.flatMap((d) => d.text.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim()).filter((x) => x.length > 12 && x.length < 90);
-      return { pages: days.filter(dayHasStuff).length, top: top ? moodOf(top) : null, line: sentences.length ? pick(sentences) : '', photos: days.reduce((n, d) => n + d.media.filter((m) => m.kind === 'photo').length, 0) };
+      entries.forEach(([, d]) => { if (d.mood) counts[d.mood] = (counts[d.mood] || 0) + 1; });
+      const moods = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).map((id) => ({ ...moodOf(id), n: counts[id] }));
+      const written = entries.filter(([, d]) => dayHasStuff(d));
+      const words = entries.reduce((n, [, d]) => n + (d.text.trim() ? d.text.trim().split(/\s+/).length : 0), 0);
+      const sentences = entries.flatMap(([, d]) => d.text.split(/(?<=[.!?])\s+|\n+/)).map((x) => x.trim())
+        .filter((x) => x.length > 12 && x.length < 90 && !PROMPTS.includes(x));
+      let best = 0, run = 0;
+      const [yy, mm] = prefix.split('-').map(Number);
+      const daysIn = new Date(yy, mm, 0).getDate();
+      for (let d = 1; d <= daysIn; d++) { if (dayHasStuff(peekDay(`${prefix}-${pad(d)}`))) { run++; best = Math.max(best, run); } else run = 0; }
+      const goodIds = ['slay', 'happy', 'chill'];
+      const bestDay = written.filter(([, d]) => goodIds.includes(d.mood)).sort(([, a], [, b]) => b.text.length - a.text.length)[0];
+      const tasksDone = Object.entries(state.doneLog || {}).filter(([k]) => k.startsWith(prefix)).reduce((n, [, v]) => n + v, 0);
+      const stickers = {};
+      entries.forEach(([, d]) => d.stickers.forEach((st) => { if (st.k !== 'img') stickers[st.v] = (stickers[st.v] || 0) + 1; }));
+      const favSticker = Object.keys(stickers).sort((a, b) => stickers[b] - stickers[a])[0] || '';
+      const photos = entries.flatMap(([k, d]) => d.media.filter((m) => m.kind === 'photo').map((m) => ({ day: k, id: m.id })));
+      const videos = entries.reduce((n, [, d]) => n + d.media.filter((m) => m.kind === 'video').length, 0);
+      return { pages: written.length, words, moods, top: moods[0] || null, line: sentences.length ? pick(sentences) : '', streak: best,
+        bestDay: bestDay ? bestDay[0] : '', tasksDone, favSticker, photos, videos, daysIn, level: levelInfo(state.pet.xp).lvl };
     },
-    mediaUrl: (id) => media.url(id),
-    mediaBlob: (id) => media.blob(id),
-    async addPhotoToDay(blob, k = dayKey()) {
-      if (!booted) throw new Error('locked');
-      const id = 'p_' + uid();
-      await media.put(id, blob);
-      getDay(k).media.push({ id, kind: 'photo' });
-      save(); refreshBehind();
-    },
-    onTab(fn) { tabListeners.push(fn); },
-    showTab,
-    // One shared pop-up sheet for the other tabs.
+    get displayName() { return state.profile.name || ''; },
+    // One shared pop-up sheet.
     openX(title, ...nodes) { $('xSheetTitle').textContent = title; $('xSheetBody').replaceChildren(...nodes.filter(Boolean)); $('xSheetBody').scrollTop = 0; if ($('xSheet').hidden) openSheet($('xSheet')); },
     closeX() { if (!$('xSheet').hidden) closeSheet(); }
   };
@@ -1479,14 +1889,31 @@
 
   applyTheme();
   if (Vault.on) showLocked(true);
-  else { state = load(); booted = true; showLocked(false); rollover(); save(); }
+  else {
+    state = load(); booted = true; showLocked(false); rollover(); save(); applyTheme(); applyProfile();
+    if (!prefs().onboarded) startOnboarding();
+  }
   renderToday();
   updateCountdown();
-  showTab('me');
+  showSub('today');
   setInterval(tick, 20000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!$('pageSheet').hidden) flushText(); } else tick(); });
+  setInterval(() => { if (booted) renderMascot(); }, 5 * 60000); // sleepy look at night
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!$('pageSheet').hidden) flushText(); } else { applyFromNotification(); tick(); }
+  });
+
+  // Long-press shortcuts on the home screen icon open the app with ?add=daily or ?add=once
+  const addKind = new URLSearchParams(location.search).get('add');
+  if (addKind === 'daily' || addKind === 'once') {
+    const radio = document.querySelector(`input[name="kind"][value="${addKind}"]`);
+    if (radio) radio.checked = true;
+    if (booted) $('taskInput').focus();
+    history.replaceState(null, '', location.pathname);
+  }
 
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'pending') applyFromNotification(); });
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js')
+      .then(() => { if (booted) { syncIcon(); applyFromNotification(); updateNotification(); } }).catch(() => {}));
   }
 })();

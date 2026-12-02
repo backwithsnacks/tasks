@@ -1,39 +1,29 @@
-# Dayzy ✿
+# Lore
 
-A cozy app for your phone: a private journal and planner, plus mood-based picks, an outfit maker, café and store reviews, and friends-only group chats.
-This is **phase 1**. Everything in **Me** fully works. Style, Explore and Friends work on your phone with sample content. Sharing with other people comes in phase 2 (needs a server).
+**Tick off your tasks, write your story.** A private to-do list and journal for your phone, for everyone. Everything stays on the phone.
+
+## First open
+You pick **Girl** or **Boy**, a colour theme, and a buddy (a mascot, or your own photo and name).
+Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can switch it on or off in Settings.
 
 ## Tabs
+- **🏠 Today**: a live tracker line (progress, next task, time left today), your buddy, a mood check and the to-do list (daily tasks reset at midnight, streaks).
+  - **Buddy XP**: each ticked task gives XP. Your buddy levels up from Baby → Kid → Buddy → Hero → Legend. Hearts show its happiness, which drops when daily tasks are missed. It gets sleepy at night.
+  - The mascot you pick is also the **logo** and the **home screen icon** (Android/Chrome can take up to a day to update the icon).
+- **📖 Journal**: a calendar of pages. Each page has a mood, a **daily prompt** (tap 🔄 for another, or “Write about this”), ruled lines the writing sits on, stickers (packs for sports, games, music, food, travel and more), photos and a video diary.
+  - **My diary**: decorate the **front and back covers** (leather, denim, kraft, marble…) with stickers, text, tape and photos.
+- **📊 Vibes**: mood pixels, mood chart, streak, and the **monthly magazine**: a cover plus an inside page with a summary of the month (pages, words, tasks done, best streak, moods, best day, line of the month).
+- **🩸 Cycle** (if turned on): period tracker with predictions, flow and symptoms.
+- **✂️ Junk journal**: free pages. Add stickers, photos, text, washi tape and paper backgrounds anywhere, drag/resize/rotate, and save as an image.
 
-**🌼 Me** (private)
-- **Today**: to-do list (daily tasks reset at midnight, streaks, 12 mascots) and a one-tap mood check.
-- **Journal**: a calendar where each month has its own colours. Every day is a notebook page with mood, stickers, photos and a **video diary** with filters and a 🎉 celebrate button.
-- **Vibes**: mood pixels, mood chart, writing streak.
-- **Cycle**: period tracker. Log start/end, flow and symptoms. See the next period prediction, cycle history and averages. Optional fertile-window estimate (not for birth control).
-- **Create**: collage maker (Instagram story/post/square, grid/polaroid/film strip), a **monthly magazine cover** made from your journal, and ready-made quote posters. Save/share or stick them on today’s page.
+## Settings
+- **Themes**: light/dark/auto, 9 colour themes, journal paper (lined, dotted, grid, plain) and writing style (handwriting, neat, classic, typewriter).
+- **Live progress notification**: progress, level and hearts in your notifications, with a ✓ button. Made by the phone itself. Task names are optional and always hidden while the lock is on.
+- **Lock**: opens with Face ID / fingerprint / phone passcode (or a PIN). Everything is scrambled (AES-256) on the phone while locked.
+- Backup and restore (backups get their own password when the lock is on).
 
-**✨ For You**: pick a mood (or it uses today’s journal mood) and get movies, books and songs for it (opens Spotify / YouTube Music), plus a **meal maker**: tick what’s in your kitchen and see what you can cook.
-
-**👗 Style**
-- **My closet**: photograph your clothes and tag type, colour and occasions.
-- **Pick outfit**: choose where you’re going and it puts together looks from your closet using colour rules, with reference looks from the feed.
-- **Shared looks**: an anonymous outfit feed. When you post, you can **blur or crop the top of the photo** so your face isn’t shown.
-
-**☕ Explore**: cafés and clothing stores with anonymous star reviews, a voted **must-try** list per place, and “add a place”. In phase 2 it also shows the Google rating and up to 5 Google reviews next to Dayzy’s own reviews.
-
-**💬 Friends**: friend codes. You’re friends only when you both add each other. Group chats are friends-only. No strangers.
-
-## 🔒 Lock “Me”
-Settings → Lock “Me”. It’s optional.
-- It unlocks with your **phone’s own Face ID / fingerprint / passcode** (a passkey). Phones that can’t do that use a 4–6 digit app PIN instead.
-- Unlock once and you can move around the app freely. It locks again when the app is closed, or after it has been in the background for 1/5/15/30 minutes (your choice).
-- While it’s on, journal text, tasks, moods, cycle data, photos and videos are **scrambled (AES-256) on the phone**. Without the unlock they’re unreadable.
-- Backups made while locked get their own password.
-- If you lose both your phone unlock and the PIN, locked data can’t be recovered. Save a backup now and then.
-
-## Privacy
-Me never leaves your phone. The app loads nothing from other websites. Buttons like “Where to watch” or “Spotify” are ordinary links that open those sites.
+Long-press the app icon for “Add a daily task” / “Add a to-do” shortcuts.
 
 ## Try it
-With GitHub Pages turned on (see the main README), open `…/journal/` on your phone, then Add to Home Screen.
-Camera recording and the Face ID lock need the site to be opened over https (GitHub Pages is).
+With GitHub Pages turned on, open `…/journal/` on your phone, then Add to Home Screen.
+Camera recording, the Face ID lock and notifications need https (GitHub Pages is). On iPhone, notifications only work after adding the app to the Home Screen.

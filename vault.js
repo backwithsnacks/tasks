@@ -1,4 +1,4 @@
-// Vault: the optional lock on the "Me" section.
+// Vault: the optional lock on the app.
 //
 // How it works:
 // - When the lock is turned on, a random secret key (the "data key") is made on this phone.
@@ -72,8 +72,8 @@
     let cred;
     try {
       cred = await navigator.credentials.create({ publicKey: {
-        rp: { name: 'Dayzy' },
-        user: { id: rand(16), name: 'Dayzy Me lock', displayName: 'Dayzy Me lock' },
+        rp: { name: 'Lore' },
+        user: { id: rand(16), name: 'Lore lock', displayName: 'Lore lock' },
         challenge: rand(32), timeout: 60000,
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },

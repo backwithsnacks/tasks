@@ -6,61 +6,65 @@
   <!-- Privacy lock: the page only loads its own files. Photos and videos stay on the phone. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#fdf1ea">
-  <title>Dayzy</title>
+  <meta name="theme-color" content="#f3efe6">
+  <title>Lore</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Dayzy">
+  <meta name="apple-mobile-web-app-title" content="Lore">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <span class="logo">dayzy<span class="logo-dot">✿</span></span>
-      <span class="date" id="today"></span>
+      <span class="logo-av" id="logoAv" aria-hidden="true"></span>
+      <div class="brand-text">
+        <span class="logo" id="logoName">lore</span>
+        <span class="date" id="today"></span>
+      </div>
     </div>
     <div class="top-btns">
-      <button type="button" class="round" id="themeBtn" aria-label="Change theme">🌓</button>
+      <button type="button" class="round" id="themeBtn" aria-label="Change light or dark mode">🌓</button>
       <button type="button" class="round" id="settingsBtn" aria-label="Settings">⚙️</button>
     </div>
   </header>
 
   <main class="wrap">
-   <!-- ===================== ME (private) ===================== -->
-   <section class="tab" id="tab-me">
     <section class="lock-card" id="meLock" hidden>
       <div class="lock-ico" aria-hidden="true">🔒</div>
-      <h2>Me is locked</h2>
+      <h2>Lore is locked</h2>
       <p class="hint" id="lockHint"></p>
       <button type="button" class="big-btn" id="unlockBtn">Unlock</button>
       <div class="pin-box" id="lockPad" hidden></div>
-      <p class="hint small-print">Your journal, tasks, cycle, photos and videos are scrambled on this phone until you unlock.</p>
+      <p class="hint small-print">Your journal, tasks, photos and videos are scrambled on this phone until you unlock.</p>
     </section>
 
     <div id="meBody">
-    <nav class="subnav" id="meNav" aria-label="Me sections">
-      <button type="button" data-sub="today" aria-current="page">🏠 Today</button>
-      <button type="button" data-sub="journal">📖 Journal</button>
-      <button type="button" data-sub="vibes">🌈 Vibes</button>
-      <button type="button" data-sub="cycle">🌸 Cycle</button>
-      <button type="button" data-sub="create">🎨 Create</button>
-    </nav>
-
     <!-- ===== TODAY ===== -->
     <section class="sub" id="sub-today">
       <div class="bday-banner" id="bdayBanner" hidden>🎂 Happy birthday!! Today’s page has a little something for you.</div>
 
+      <section class="live" id="liveStrip" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="live-text" id="liveText"></span>
+      </section>
+
       <section class="mascot-card" aria-live="polite">
-        <button class="mascot" id="mascot" type="button" aria-label="Tap the mascot"></button>
+        <button class="mascot" id="mascot" type="button" aria-label="Tap your buddy">
+          <span class="face" id="mascotFace"></span>
+          <span class="badge" id="mascotBadge" aria-hidden="true"></span>
+          <span class="zzz" id="mascotZzz" aria-hidden="true" hidden>💤</span>
+        </button>
         <div class="bubble">
           <p class="mascot-name" id="mascotName"></p>
           <p class="mascot-line" id="mascotLine"></p>
-          <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
+          <div class="pet-stats"><span id="petHearts"></span><span id="petXp"></span></div>
+          <div class="bar xp" aria-hidden="true" title="Level progress"><span id="xpFill"></span></div>
+          <div class="bar" aria-hidden="true" title="Today’s progress"><span id="barFill"></span></div>
         </div>
       </section>
 
@@ -96,6 +100,11 @@
 
     <!-- ===== JOURNAL ===== -->
     <section class="sub" id="sub-journal" hidden>
+      <button type="button" class="cover-card" id="coverCard" aria-label="Decorate your diary covers">
+        <span class="cover-mini" id="coverMini"></span>
+        <span class="cover-info"><b>My diary</b><small>Decorate the front and back covers</small></span>
+        <span class="chev">›</span>
+      </button>
       <div class="month-card" id="monthCard">
         <div class="decor" id="monthDecor" aria-hidden="true"></div>
         <div class="month-head">
@@ -117,6 +126,11 @@
         <h2 id="vMonthTitle"></h2>
         <button type="button" class="round" id="vNextMonth" aria-label="Next month">›</button>
       </div>
+      <button type="button" class="mag-card" id="magBtn">
+        <span class="mag-ico" aria-hidden="true">📰</span>
+        <span class="cover-info"><b>Monthly magazine</b><small>A cover and a summary of your month</small></span>
+        <span class="chev">›</span>
+      </button>
       <section class="card">
         <h2>mood pixels</h2>
         <div class="pixels" id="pixels"></div>
@@ -181,30 +195,17 @@
       </section>
     </section>
 
-    <!-- ===== CREATE (collage, magazine, posters) ===== -->
-    <section class="sub" id="sub-create" hidden></section>
+    <!-- ===== JUNK JOURNAL ===== -->
+    <section class="sub" id="sub-junk" hidden></section>
     </div>
-   </section>
-
-   <!-- ===================== FOR YOU ===================== -->
-   <section class="tab" id="tab-foryou" hidden></section>
-
-   <!-- ===================== STYLE ===================== -->
-   <section class="tab" id="tab-style" hidden></section>
-
-   <!-- ===================== EXPLORE ===================== -->
-   <section class="tab" id="tab-explore" hidden></section>
-
-   <!-- ===================== FRIENDS ===================== -->
-   <section class="tab" id="tab-friends" hidden></section>
   </main>
 
-  <nav class="tabbar" aria-label="Sections">
-    <button type="button" data-tab="me" aria-current="page"><span>🌼</span>Me</button>
-    <button type="button" data-tab="foryou"><span>✨</span>For You</button>
-    <button type="button" data-tab="style"><span>👗</span>Style</button>
-    <button type="button" data-tab="explore"><span>☕</span>Explore</button>
-    <button type="button" data-tab="friends"><span>💬</span>Friends</button>
+  <nav class="tabbar" id="meNav" aria-label="Sections">
+    <button type="button" data-sub="today" aria-current="page"><span>🏠</span>Today</button>
+    <button type="button" data-sub="journal"><span>📖</span>Journal</button>
+    <button type="button" data-sub="vibes"><span>📊</span>Vibes</button>
+    <button type="button" data-sub="cycle" id="cycleTab"><span>🩸</span>Cycle</button>
+    <button type="button" data-sub="junk"><span>✂️</span>Junk journal</button>
   </nav>
 
   <!-- ===== DAY PAGE (the book) ===== -->
@@ -222,7 +223,15 @@
           <p><b>Happy birthday!</b><br>Another lap around the sun. Make a wish, then write it here so future-you remembers.</p>
         </div>
         <div class="mood-row small" id="pageMoods"></div>
-        <textarea id="pageText" placeholder="dear diary…" aria-label="Journal entry"></textarea>
+        <div class="prompt" id="promptCard">
+          <span class="prompt-label">💭 prompt</span>
+          <p id="promptText"></p>
+          <div class="prompt-btns">
+            <button type="button" id="promptUse">✍️ Write about this</button>
+            <button type="button" id="promptShuffle" aria-label="Show another prompt">🔄 Another</button>
+          </div>
+        </div>
+        <textarea id="pageText" placeholder="Dear diary," aria-label="Journal entry"></textarea>
         <div class="media" id="pageMedia"></div>
         <div class="sticker-layer" id="stickerLayer"></div>
       </article>
@@ -232,7 +241,7 @@
       <div class="tray-grid" id="trayGrid"></div>
     </div>
     <div class="tools">
-      <button type="button" id="stickerBtn"><span>🌸</span>Stickers</button>
+      <button type="button" id="stickerBtn"><span>⭐</span>Stickers</button>
       <label class="tool-label"><span>📷</span>Photo<input type="file" id="photoInput" accept="image/*" hidden></label>
       <button type="button" id="videoBtn"><span>🎥</span>Video</button>
       <button type="button" id="popBtn"><span>🎉</span>Pop!</button>
@@ -267,17 +276,58 @@
       <span class="spacer"></span>
     </div>
     <div class="settings-body">
-      <section class="card">
-        <h3>🎨 Look</h3>
-        <div class="seg" id="themeSeg" role="radiogroup" aria-label="Theme">
+      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Lore to change your profile, themes and backup.</p>
+
+      <section class="card me-only">
+        <h3>🙂 You</h3>
+        <div class="profile-row">
+          <span class="profile-av" id="profileAv"></span>
+          <input type="text" id="profileName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name">
+        </div>
+        <div class="seg two" id="avatarSeg" role="radiogroup" aria-label="Picture">
+          <button type="button" data-v="mascot">🐾 Use a mascot</button>
+          <button type="button" data-v="photo">📷 Use my photo</button>
+        </div>
+        <label class="file-btn block" id="photoPickRow">📷 Choose photo<input type="file" id="avatarInput" accept="image/*" hidden></label>
+        <h3 class="mini">I’m a</h3>
+        <div class="seg two" id="genderSeg" role="radiogroup" aria-label="I’m a">
+          <button type="button" data-v="girl">👧 Girl</button>
+          <button type="button" data-v="boy">👦 Boy</button>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cycleToggle"> Show the period tracker (Cycle tab)</label>
+      </section>
+
+      <section class="card me-only">
+        <h3>🎨 Themes</h3>
+        <div class="seg" id="themeSeg" role="radiogroup" aria-label="Light or dark">
           <button type="button" data-v="auto">🌓 Auto</button>
           <button type="button" data-v="light">☀️ Light</button>
           <button type="button" data-v="dark">🌙 Dark</button>
         </div>
+        <h3 class="mini">Colour theme</h3>
+        <div class="palettes" id="paletteGrid"></div>
+        <h3 class="mini">Journal paper</h3>
+        <div class="seg four" id="paperSeg"></div>
+        <h3 class="mini">Writing style</h3>
+        <div class="seg" id="fontSeg"></div>
+      </section>
+
+      <section class="card me-only">
+        <h3>🧸 Your buddy</h3>
+        <p class="hint">Ticking tasks gives XP. Your buddy levels up: Baby → Kid → Buddy → Hero → Legend. The mascot you pick also becomes the app icon and the logo.</p>
+        <div class="mascot-picker" id="mascotPicker"></div>
+      </section>
+
+      <section class="card me-only">
+        <h3>🔔 Live progress notification</h3>
+        <p class="hint">Shows today’s progress, level and hearts in your notifications, with a ✓ button to tick off your next task. Made by your phone, never sent anywhere.</p>
+        <div class="row"><button type="button" id="notifBtn">🔔 Turn on</button></div>
+        <label class="check-row"><input type="checkbox" id="notifNames"> Show task names <small>(they can appear on your lock screen)</small></label>
+        <p class="hint" id="notifStatus"></p>
       </section>
 
       <section class="card">
-        <h3>🔒 Lock “Me”</h3>
+        <h3>🔒 Lock</h3>
         <p class="hint" id="lockState"></p>
         <div class="row">
           <button type="button" id="lockToggle"></button>
@@ -289,11 +339,9 @@
             <option value="15">15 minutes</option><option value="30">30 minutes</option>
           </select>
         </label>
-        <p class="hint">Once you unlock, you can move around the app freely. Me locks again when you close the app or after the time above.</p>
+        <p class="hint">Once you unlock, you can move around the app freely. It locks again when you close the app or after the time above.</p>
         <p class="hint warn">⚠️ If you lose your Face ID/passcode access <i>and</i> your PIN, locked data can’t be recovered by anyone. Save a backup now and then.</p>
       </section>
-
-      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Me to change your birthday, mascot and backup.</p>
 
       <section class="card me-only">
         <h3>🎂 Your birthday</h3>
@@ -305,14 +353,8 @@
       </section>
 
       <section class="card me-only">
-        <h3>🧸 Choose a mascot</h3>
-        <div class="mascot-picker" id="mascotPicker"></div>
-        <p class="hint soon-line">✨ Custom mascots made just for you: coming soon</p>
-      </section>
-
-      <section class="card me-only">
         <h3>💾 Backup</h3>
-        <p class="hint">Everything in Me lives only on this phone. The backup file has your tasks, writing, moods, stickers and cycle. Photos and videos aren’t in it yet. If the lock is on, the backup file gets its own password.</p>
+        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods, stickers, covers, junk journal layout and cycle. Photos and videos aren’t in it yet. If the lock is on, the backup file gets its own password.</p>
         <div class="row">
           <button type="button" id="exportBtn">⬇️ Save backup</button>
           <label class="file-btn">⬆️ Restore<input type="file" id="importInput" accept="application/json,.json" hidden></label>
@@ -323,13 +365,40 @@
         <h3>How it works</h3>
         <ul class="help">
           <li><b>Daily</b> tasks untick themselves after midnight. <b>🔒</b> skips one reset. <b>🔥</b> is your streak.</li>
-          <li><b>Journal</b>: every day is a page. Write, add a mood, stickers, photos and video diaries.</li>
-          <li><b>🎉 Pop!</b> while recording drops confetti into your video.</li>
-          <li><b>Me</b> (journal, tasks, cycle) is private. Nothing in it leaves your phone.</li>
-          <li><b>Style, Explore and Friends</b> are a preview in this version. Sharing with other people comes in phase 2.</li>
+          <li><b>Journal</b>: every day is a page. Write (a new prompt every day), add a mood, stickers, photos and video diaries.</li>
+          <li><b>Junk journal</b>: free pages to stick anything anywhere.</li>
+          <li>Everything is private. Nothing leaves your phone.</li>
         </ul>
         <button type="button" class="danger" id="wipeBtn">Delete everything</button>
       </section>
+    </div>
+  </div>
+
+  <!-- ===== FIRST-TIME SETUP ===== -->
+  <div class="onboard" id="onboard" hidden>
+    <div class="ob-step" data-step="1">
+      <div class="ob-hero" aria-hidden="true">📔</div>
+      <h1>Welcome to <span class="logo">lore</span></h1>
+      <p class="hint">Tick off your tasks, write your story. Everything stays on this phone.</p>
+      <h2>First, are you a…</h2>
+      <div class="ob-choices">
+        <button type="button" class="ob-choice" data-gender="girl"><span>👧</span>Girl</button>
+        <button type="button" class="ob-choice" data-gender="boy"><span>👦</span>Boy</button>
+      </div>
+      <p class="hint small-print">This only decides which sections you see (girls get a period tracker). You can change it anytime in Settings.</p>
+    </div>
+    <div class="ob-step" data-step="2" hidden>
+      <h2>Pick your look</h2>
+      <p class="hint">A colour theme for the whole app. You can change it later.</p>
+      <div class="palettes" id="obPalettes"></div>
+      <h2>Your buddy</h2>
+      <p class="hint">Pick a mascot, or use your own photo and name.</p>
+      <div class="mascot-picker small" id="obMascots"></div>
+      <div class="profile-row">
+        <label class="file-btn">📷 Use my photo<input type="file" id="obPhoto" accept="image/*" hidden></label>
+        <input type="text" id="obName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name">
+      </div>
+      <button type="button" class="big-btn" id="obDone">Let’s go →</button>
     </div>
   </div>
 
@@ -343,7 +412,7 @@
     <div class="settings-body"><div class="pin-box" id="pinSheetPad"></div></div>
   </div>
 
-  <!-- ===== Shared sheet used by Create / For You / Style / Explore / Friends ===== -->
+  <!-- ===== Shared sheet (covers, junk journal, magazine) ===== -->
   <div class="sheet" id="xSheet" hidden>
     <div class="page-head">
       <button type="button" class="round" id="xSheetClose" aria-label="Close">✕</button>
@@ -360,11 +429,9 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="mascots.js?v=3"></script>
-  <script src="vault.js?v=3"></script>
-  <script src="data.js?v=3"></script>
-  <script src="app.js?v=3"></script>
-  <script src="create.js?v=3"></script>
-  <script src="social.js?v=3"></script>
+  <script src="mascots.js?v=4"></script>
+  <script src="vault.js?v=4"></script>
+  <script src="app.js?v=4"></script>
+  <script src="create.js?v=4"></script>
 </body>
 </html>
