@@ -732,3 +732,99 @@ body.app-locked .tabbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Install */
+.install-banner { display: flex; align-items: center; gap: 10px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 18px; padding: 10px 12px; margin-bottom: 12px; }
+.ib-ico { font-size: 1.6rem; }
+.ib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ib-text small { color: var(--muted); font-size: .78rem; }
+.ib-x { border: none; background: transparent; color: var(--muted); font-size: 1rem; padding: 4px; }
+.install-steps ol { margin: 6px 0 0; padding-left: 20px; }
+.install-steps li { margin-bottom: 8px; }
+.key { display: inline-block; min-width: 26px; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; background: var(--bg); font-weight: 800; }
+
+/* ================= v7: drawn mascots, XP, leagues ================= */
+.tools { grid-template-columns: repeat(5, 1fr); }
+.mascot { width: 84px; height: 84px; }
+.mascot .face { width: 100%; height: 100%; font-size: 0; display: block; }
+.mascot .face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mascot.wobble .face { animation: wobble 1.6s ease-in-out infinite; }
+@keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
+.mascot.legend { box-shadow: 0 0 0 3px #ffe27a, 0 0 24px rgba(255, 210, 80, .7); }
+.logo-av svg, .profile-av svg { width: 100%; height: 100%; display: block; }
+.mascot-picker .emo { display: block; width: 52px; height: 52px; margin: 0 auto; font-size: 0; }
+.mascot-picker .emo svg { width: 100%; height: 100%; }
+.mascot-picker.small .emo { width: 46px; height: 46px; }
+.xp-pop { position: absolute; left: 62px; top: 10px; font-weight: 900; font-size: .95rem; color: var(--good); pointer-events: none; animation: xp-up 1.3s ease-out forwards; text-shadow: 0 1px 0 var(--card); }
+.xp-pop.minus { color: #e5484d; }
+@keyframes xp-up { 0% { transform: translateY(8px) scale(.8); opacity: 0; } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { transform: translateY(-34px); opacity: 0; } }
+.two-btns { display: flex; gap: 8px; margin-bottom: 8px; }
+.two-btns > * { flex: 1; text-align: center; }
+
+/* League card */
+.league-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.lg-badge { flex: none; display: grid; place-items: center; }
+.lg-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lg-bar { height: 8px; }
+.lg-bar span { transition: width .6s cubic-bezier(.3,1.4,.6,1); }
+.lg-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lg-row small { color: var(--muted); font-size: .75rem; font-weight: 700; }
+.lg-week.up { color: var(--good) !important; } .lg-week.down { color: #e5484d !important; }
+
+/* Ask for the live notification */
+.notif-ask { display: flex; align-items: center; gap: 10px; background: var(--keep-soft); border: 1px solid color-mix(in srgb, var(--accent-2) 40%, var(--line)); border-radius: 18px; padding: 10px 12px; margin-bottom: 14px; }
+.na-art { flex: none; width: 46px; height: 46px; font-size: 1.6rem; display: grid; place-items: center; }
+.na-art svg { width: 100%; height: 100%; }
+.na-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.na-text small { color: var(--muted); font-size: .78rem; }
+.na-btns { display: flex; align-items: center; gap: 2px; }
+
+/* Evolution overlay */
+.evolve { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.evo-art { width: min(64vw, 260px); height: min(64vw, 260px); font-size: 6rem; display: grid; place-items: center; }
+.evo-art svg { width: 100%; height: 100%; }
+.evo-art.glow { animation: evo-glow 1.4s ease-in forwards; }
+@keyframes evo-glow { 0% { filter: drop-shadow(0 0 0 #fff); transform: scale(1); } 100% { filter: drop-shadow(0 0 30px #fff7c2) brightness(2.2); transform: scale(1.08); } }
+.evo-art.pop { animation: evo-pop .7s cubic-bezier(.2,1.6,.4,1); }
+@keyframes evo-pop { 0% { transform: scale(.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.evo-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.evo-flash.go { animation: flash .6s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+.evo-text { font-size: 1.3rem; font-weight: 900; text-align: center; padding: 0 24px; margin-top: 12px; }
+
+/* League promotion */
+.promo { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--lc, #d9a514) 45%, transparent), color-mix(in srgb, var(--bg) 92%, transparent) 70%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.promo-card { max-width: 380px; width: 100%; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25); animation: evo-pop .6s cubic-bezier(.2,1.6,.4,1); }
+.promo-badge { display: grid; place-items: center; animation: wiggle 2s ease-in-out infinite; }
+.promo-card h2 { font-size: 1.6rem; margin: 8px 0 0; }
+.promo-art { width: 120px; height: 120px; margin: 4px auto; animation: bounce 1s ease-in-out infinite; }
+.promo-art svg { width: 100%; height: 100%; }
+
+/* Leaderboard */
+.ladder { display: grid; gap: 6px; }
+.rung { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; background: var(--bg); }
+.rung-info { flex: 1; display: flex; flex-direction: column; }
+.rung-info small { color: var(--muted); font-size: .75rem; }
+.rung.locked { opacity: .5; filter: grayscale(.9); }
+.rung.me { border: 2px solid var(--lc); background: color-mix(in srgb, var(--lc) 14%, var(--card)); }
+.rung-you { font-size: .7rem; font-weight: 900; color: #fff; background: var(--lc); border-radius: 99px; padding: 3px 8px; }
+.best-weeks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.best-weeks li { display: flex; align-items: center; gap: 10px; background: var(--bg); border-radius: 12px; padding: 8px 10px; font-size: .9rem; }
+.best-weeks li.cur { outline: 2px solid var(--accent); background: var(--accent-soft); }
+.bw-rank { width: 34px; text-align: center; font-weight: 800; }
+.bw-week { flex: 1; }
+.lb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.lb-stats div { background: var(--bg); border-radius: 14px; padding: 10px 4px; }
+.lb-stats b { display: block; font-size: 1.15rem; }
+.lb-stats small { color: var(--muted); font-size: .72rem; }
+
+/* Life journey */
+.journey { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 12px; scroll-snap-type: x mandatory; }
+.jr-stage { flex: none; width: 92px; scroll-snap-align: center; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px; }
+.jr-stage b { display: block; font-size: .8rem; }
+.jr-stage small { color: var(--muted); font-size: .72rem; font-weight: 700; }
+.jr-art { width: 78px; height: 78px; margin: 0 auto; }
+.jr-art svg { width: 100%; height: 100%; }
+.jr-stage.locked .jr-art { filter: brightness(0) opacity(.22); }
+.jr-stage.current { border: 2px solid var(--accent); background: var(--accent-soft); }
+.jr-note { font-weight: 700; text-align: center; }

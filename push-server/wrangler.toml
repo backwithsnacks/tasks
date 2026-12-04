@@ -1,0 +1,15 @@
+name = "lore-push"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+# Every hour, on the hour.
+[triggers]
+crons = ["0 * * * *"]
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "PASTE_YOUR_KV_ID_HERE"
+
+[vars]
+VAPID_PUBLIC_KEY = "PASTE_YOUR_PUBLIC_KEY_HERE"
+VAPID_SUBJECT = "https://YOUR-NAME.github.io/YOUR-REPO/journal/"

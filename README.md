@@ -6,6 +6,14 @@
 You pick **Girl** or **Boy**, a colour theme, and a buddy (a mascot, or your own photo and name).
 Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can switch it on or off in Settings.
 
+## XP, life stages and leagues (v7)
+- **XP**: tick a task +20 (unticking takes it back), finish everything +30, write today’s page +25, log today’s vibe +10, streak bonus +10 per day past day 2 (max +50 a day). Levels need 400 XP, then 25 more each level. All numbers are in `progress.js` (`CONFIG`).
+- **9 life stages**, same for every mascot: Baby (Lv 1) → Toddler (3) → Kid (6) → Tween (10) → Teenager (14) → Young Adult (17) → Adult (21) → Wise Elder (24) → Legend (27, then ★2, ★3 … every 3 levels). New stages play an evolution animation. Settings → Your buddy → Life journey shows all 9.
+- **Mascots** are drawn in code (`art.js`): 12 characters × 9 stages, with shared moods (happy, sleepy, sad, droopy, all-done glow). Progress belongs to you, so switching mascots keeps your level and stage.
+- **Personal leagues** by lifetime XP: Bronze → Silver → Gold → Sapphire → Ruby → Emerald → Amethyst → Pearl → Obsidian → Diamond. League card on Today; ladder, best weeks and stats in Vibes → Leagues & records.
+- **Live notification** in the notification bar (Android; iPhone only when added to the Home Screen).
+- Every file is in one folder (no sub-folders), so uploads can’t break the paths.
+
 ## Tabs
 - **🏠 Today**: a live tracker line (progress, next task, time left today), your buddy, a mood check and the to-do list (daily tasks reset at midnight, streaks).
   - **Buddy XP**: each ticked task gives XP. Your buddy levels up from Baby → Kid → Buddy → Hero → Legend. Hearts show its happiness, which drops when daily tasks are missed. It gets sleepy at night.
@@ -18,7 +26,8 @@ Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can sw
 
 ## Settings
 - **Themes**: light/dark/auto, 9 colour themes, journal paper (lined, dotted, grid, plain) and writing style (handwriting, neat, classic, typewriter).
-- **Live progress notification**: progress, level and hearts in your notifications, with a ✓ button. Made by the phone itself. Task names are optional and always hidden while the lock is on.
+- **Hourly notification**: pops up every hour (between the hours you pick) with your progress, level and hearts and a ✓ button for the next task. Needs the free push server in `push-server/` to be exactly hourly (see its README). The server only sends an empty wake-up; the notification is built on the phone.
+- **Always-on progress notification**: a quiet one that updates as you tick tasks. Task names are optional and always hidden while the lock is on.
 - **Lock**: opens with Face ID / fingerprint / phone passcode (or a PIN). Everything is scrambled (AES-256) on the phone while locked.
 - Backup and restore (backups get their own password when the lock is on).
 

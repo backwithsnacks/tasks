@@ -9,6 +9,7 @@
   const PREFS_KEY = 'dayzy-prefs';
   const Vault = window.Vault;
   const MASCOTS = window.MASCOTS;
+  const P = window.LoreProgress;
 
   const MOODS = [
     { id: 'slay', e: '🤩', label: 'slay', c: '#ffb703' },
@@ -84,16 +85,25 @@
   // ---------- State ----------
   const prefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
   const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5, fertile: false });
-  const freshPet = () => ({ xp: 0, happy: 70, bonusDay: '' });
+  // The pet belongs to the USER, not to a mascot: switching mascots never touches it.
+  const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 2, happy: 70, bonusDay: '', league: 0, streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0 });
+  // Old saves: move the XP to the new, bigger numbers once (same level, same share of the way through it).
+  const migratePet = (p) => {
+    const old = p && typeof p === 'object' ? p : {};
+    const m = old.xpVersion === 2 ? old : P.migratePet({ ...old, xp: Number.isFinite(old.xp) ? old.xp : 0 });
+    const pet = { ...freshPet(), ...m };
+    if (old.xpVersion !== 2) pet.lastStage = P.stageIndex(P.levelInfo(pet.xp).lvl);
+    return pet;
+  };
   const freshProfile = () => ({ gender: '', name: '', avatar: 'mascot', photo: '' });
   const freshCovers = () => ({ front: { bg: 'leather-navy', items: [{ id: 'ct', k: 'txt', v: 'My Journal', x: 50, y: 30, r: 0, s: 1.4, c: '#f3e3c3', f: 'serif' }] }, back: { bg: 'leather-navy', items: [] } });
   const fresh = () => ({
     v: 1, lastDate: dayKey(), mascot: 'sprout', theme: prefs().theme || 'auto', palette: prefs().palette || 'classic', paperStyle: 'lined', font: 'hand',
     birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '', cycle: freshCycle(), cycleOn: false,
-    pet: freshPet(), profile: freshProfile(), notify: false, notifyNames: false, doneLog: {}, covers: freshCovers(), junk: []
+    pet: freshPet(), profile: freshProfile(), notify: false, notifyNames: false, hourly: { on: false, from: 9, to: 21 }, doneLog: {}, xpLog: {}, covers: freshCovers(), junk: [], askedNotify: false
   });
   // Fills in anything missing from older saves.
-  const upgrade = (s) => ({ ...fresh(), ...s, pet: { ...freshPet(), ...(s.pet || {}) }, profile: { ...freshProfile(), ...(s.profile || {}) },
+  const upgrade = (s) => ({ ...fresh(), ...s, pet: migratePet(s.pet), xpLog: s.xpLog && typeof s.xpLog === 'object' ? s.xpLog : {}, hourly: { on: false, from: 9, to: 21, ...(s.hourly || {}) }, profile: { ...freshProfile(), ...(s.profile || {}) },
     cycle: { ...freshCycle(), ...(s.cycle || {}) }, covers: s.covers && s.covers.front ? s.covers : freshCovers(),
     cycleOn: s.cycleOn !== undefined ? !!s.cycleOn : !!(s.cycle && s.cycle.periods && s.cycle.periods.length) });
 
@@ -106,7 +116,7 @@
     try {
       const old = JSON.parse(localStorage.getItem('little-tasks-v1'));
       if (old && Array.isArray(old.tasks)) {
-        return { ...fresh(), tasks: old.tasks, wilted: !!old.wilted,
+        return { ...fresh(), tasks: old.tasks, wilted: !!old.wilted, pet: migratePet(old.pet),
           mascot: MASCOTS[old.mascot] ? old.mascot : 'sprout',
           lastDate: /^\d{4}-\d{2}-\d{2}$/.test(old.lastDate) ? old.lastDate : dayKey() };
       }
@@ -159,17 +169,24 @@
   // ---------- Media store (IndexedDB) ----------
   const media = (() => {
     let dbp;
+    // Opening can fail (private browsing, storage turned off, phone full). The error is passed on
+    // instead of hanging, and the next try opens it again.
     const open = () => dbp || (dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('dayzy-media', 1);
+      let r;
+      try { r = indexedDB.open('dayzy-media', 1); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
       r.onupgradeneeded = () => r.result.createObjectStore('blobs');
       r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    }));
+      r.onerror = () => rej(Object.assign(new Error('storage'), { code: 'storage' }));
+      r.onblocked = () => rej(Object.assign(new Error('storage'), { code: 'storage' }));
+    }).catch((e) => { dbp = null; throw e; }));
     const run = (mode, fn) => open().then((db) => new Promise((res, rej) => {
-      const t = db.transaction('blobs', mode);
+      let t;
+      try { t = db.transaction('blobs', mode); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
       const req = fn(t.objectStore('blobs'));
       t.oncomplete = () => res(req && req.result);
-      t.onerror = () => rej(t.error);
+      t.onerror = () => rej(Object.assign(new Error('storage'), { code: 'storage', cause: t.error }));
+      // A full phone ("quota exceeded") aborts the save instead of erroring. Before this fix the save just hung.
+      t.onabort = () => rej(Object.assign(new Error('storage'), { code: t.error && t.error.name === 'QuotaExceededError' ? 'full' : 'storage' }));
     }));
     const urls = new Map();
     const get = (id) => run('readonly', (s) => s.get(id));
@@ -178,7 +195,7 @@
     const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc ? Vault.decryptBlob(rec) : null);
     return {
       async put(id, blob) {
-        if (Vault.on && !Vault.key) throw new Error('locked');
+        if (Vault.on && !Vault.key) throw Object.assign(new Error('locked'), { code: 'locked' });
         return raw(id, Vault.on ? await Vault.encryptBlob(blob) : blob);
       },
       del: (id) => { if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } return run('readwrite', (s) => s.delete(id)); },
@@ -207,22 +224,66 @@
     };
   })();
 
-  // Shrinks photos so they don't eat the phone's storage.
-  function shrinkImage(file, max, type = 'image/jpeg') {
-    return new Promise((res, rej) => {
+  // Turns any photo into a small JPEG (longest side 1200px, quality 0.8) before it's saved.
+  // Works with huge camera photos (decodes with createImageBitmap, falls back to <img>), and explains HEIC.
+  const photoErr = (code) => Object.assign(new Error(code), { code });
+  function decodeWithImg(file) {
+    return new Promise((res) => {
       const img = new Image();
       const u = URL.createObjectURL(file);
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(u);
-        c.toBlob((b) => (b ? res(b) : rej(new Error('no blob'))), type, 0.85);
-      };
-      img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('bad image')); };
+      img.onload = () => { res({ src: img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(u) }); };
+      img.onerror = () => { URL.revokeObjectURL(u); res(null); };
       img.src = u;
     });
+  }
+  async function shrinkImage(file, max = 1200, type = 'image/jpeg', quality = 0.8) {
+    if (!file || !file.size) throw photoErr('empty');
+    const heic = /hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
+    let pic = null;
+    if (window.createImageBitmap) {
+      try { const b = await createImageBitmap(file, { imageOrientation: 'from-image' }); pic = { src: b, w: b.width, h: b.height, done: () => b.close && b.close() }; }
+      catch (e) {
+        // Out of memory on a giant photo: ask the browser to decode it already shrunk.
+        try { const b = await createImageBitmap(file, { resizeWidth: max, resizeQuality: 'high', imageOrientation: 'from-image' }); pic = { src: b, w: b.width, h: b.height, done: () => b.close && b.close() }; } catch (e2) { pic = null; }
+      }
+    }
+    if (!pic) pic = await decodeWithImg(file);
+    if (!pic || !pic.w) throw photoErr(heic ? 'heic' : 'decode');
+    const toBlob = (size) => new Promise((res) => {
+      const k = Math.min(1, size / Math.max(pic.w, pic.h));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(pic.w * k)); c.height = Math.max(1, Math.round(pic.h * k));
+      const ctx = c.getContext('2d');
+      if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(pic.src, 0, 0, c.width, c.height);
+      c.toBlob((b) => res(b), type, quality);
+    });
+    try {
+      let blob = await toBlob(max);
+      if (!blob) blob = await toBlob(Math.round(max * 0.6)); // some phones refuse big canvases
+      if (!blob) throw photoErr('decode');
+      return blob;
+    } finally { pic.done(); }
+  }
+  // Friendly words for anything that goes wrong with a photo.
+  function photoErrorText(err) {
+    const c = err && err.code;
+    if (c === 'heic') return 'This photo is in HEIC format, which this browser can’t open. Pick a JPG photo, or set your camera to “Most compatible” / JPEG.';
+    if (c === 'full') return 'Couldn’t save the photo: your phone’s storage is full. Free some space and try again.';
+    if (c === 'storage') return 'Couldn’t save the photo. Your browser may be in private/incognito mode or blocking storage for this site.';
+    if (c === 'locked') return 'Unlock the app first, then add the photo.';
+    if (c === 'empty') return 'That photo came through empty. Try again, or pick it from the gallery.';
+    return 'Couldn’t open that photo. Try a different one, or pick it from the gallery.';
+  }
+  // Wires a set of file inputs (camera + gallery) to one handler that gets a ready-to-save JPEG.
+  function onPhoto(ids, handler, opts = {}) {
+    ids.forEach((id) => $(id).addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try { await handler(await shrinkImage(file, opts.max || 1200, opts.type)); }
+      catch (err) { toast(photoErrorText(err)); }
+    }));
   }
 
   // ---------- Midnight reset (same rules as Little Tasks) ----------
@@ -424,18 +485,10 @@
     }));
   }
 
-  // ---------- Buddy: mascot or your own photo, with XP levels (from Little Tasks pet mode) ----------
-  const xpForLevel = (lvl) => 50 + (lvl - 1) * 25;
-  function levelInfo(xp) {
-    let lvl = 1, rest = xp;
-    while (rest >= xpForLevel(lvl)) { rest -= xpForLevel(lvl); lvl++; }
-    return { lvl, into: rest, need: xpForLevel(lvl) };
-  }
-  const STAGES = [
-    { min: 1, name: 'Baby', scale: 0.8 }, { min: 3, name: 'Kid', scale: 0.9 }, { min: 6, name: 'Buddy', scale: 1 },
-    { min: 10, name: 'Hero', scale: 1.08, badge: '✨' }, { min: 15, name: 'Legend', scale: 1.15, badge: '👑' }
-  ];
-  const stageFor = (lvl) => STAGES.filter((s) => lvl >= s.min).pop();
+  // ---------- Buddy: mascot or your own photo, with XP, levels, life stages and leagues ----------
+  // All the numbers are in progress.js (LoreProgress.CONFIG).
+  const levelInfo = (xp) => P.levelInfo(xp);
+  const stageInfo = (lvl) => P.stageInfo(lvl);
   const clamp = (n) => Math.max(0, Math.min(100, n));
   // Lines used when you pick your own photo instead of a mascot.
   const SELF = {
@@ -447,24 +500,219 @@
     wilt: ['Yesterday got away from us. Fresh start today 💪']
   };
   const usePhoto = () => state.profile.avatar === 'photo' && !!state.profile.photo;
+  const buddyName = () => (usePhoto() ? (state.profile.name || 'You') : (MASCOTS[state.mascot] || MASCOTS.sprout).name);
+  // Adds (or, for an unticked task, removes) XP. Updates the level, lifetime total and today's XP log,
+  // then celebrates level-ups, new life stages, league promotions and record weeks.
   function addXp(n) {
-    const before = levelInfo(state.pet.xp).lvl;
-    state.pet.xp = Math.max(0, state.pet.xp + n);
-    const after = levelInfo(state.pet.xp).lvl;
-    if (after > before) {
-      const st = stageFor(after);
-      const who = usePhoto() ? (state.profile.name || 'You') : (MASCOTS[state.mascot] || MASCOTS.sprout).name;
-      setTimeout(() => { confetti(['🎉', '⭐']); bounce(); toast(STAGES.some((s) => s.min === after) ? `${who} reached ${st.name}! (Level ${after}) 🎉` : `${who} reached level ${after}! 🎉`); }, 250);
+    if (!n) return;
+    const pet = state.pet, k = dayKey();
+    const before = levelInfo(pet.xp).lvl;
+    pet.xp = Math.max(0, pet.xp + n);
+    pet.totalXp = Math.max(0, (pet.totalXp || 0) + n);
+    state.xpLog[k] = Math.max(0, (state.xpLog[k] || 0) + n);
+    xpPop(n);
+    if (n < 0) return;
+    const after = levelInfo(pet.xp).lvl;
+    const stageNow = stageInfo(after).i;
+    if (stageNow > (pet.lastStage || 0)) {
+      const from = pet.lastStage || 0;
+      pet.lastStage = stageNow;
+      setTimeout(() => evolve(from, stageNow), 300);
+    } else if (after > before) {
+      setTimeout(() => { confetti(['🎉', '⭐']); bounce(); toast(`${buddyName()} reached level ${after}! 🎉`); }, 250);
     }
+    const lg = P.leagueIndex(pet.totalXp);
+    if (lg > (pet.league || 0)) { pet.league = lg; setTimeout(() => promote(lg), stageNow > from0(before) ? 2600 : 500); }
+    // Record week: beat the best earlier week (only once per week, and only if there was an earlier week).
+    const weeks = P.weekTotals(state.xpLog), wk = P.weekKey(k);
+    const prevBest = Math.max(0, ...Object.entries(weeks).filter(([w]) => w !== wk).map(([, v]) => v));
+    if (prevBest > 0 && weeks[wk] > prevBest && pet.recordWeek !== wk) { pet.recordWeek = wk; setTimeout(() => toast('New record week! 🔥'), 900); }
   }
-  // Shows the buddy (mascot face or your photo) in a box. Used for the logo and the settings preview.
-  async function drawAvatar(box, face) {
+  const from0 = (lvl) => stageInfo(lvl).i;
+  // Streak: days in a row with at least one XP action. The bonus is given on the first action of each day.
+  function markActive() {
+    const today = dayKey(), p = state.pet;
+    if (p.lastActive === today) return;
+    p.streak = p.lastActive === addDays(today, -1) ? (p.streak || 0) + 1 : 1;
+    p.lastActive = today;
+    p.bestStreak = Math.max(p.bestStreak || 0, p.streak);
+    const bonus = P.streakBonus(p.streak);
+    if (bonus) { addXp(bonus); setTimeout(() => toast(`🔥 ${p.streak}-day streak! +${bonus} XP`), 1200); }
+  }
+  const currentStreak = () => { const p = state.pet, t = dayKey(); return p.lastActive === t || p.lastActive === addDays(t, -1) ? p.streak || 0 : 0; };
+  // Once-a-day XP for writing and for logging the vibe.
+  function journalXp(k) {
+    const t = dayKey(), d = peekDay(t);
+    if (k !== t || state.pet.journalDay === t || !d || d.text.trim().length < P.CONFIG.xp.journalMinChars) return;
+    state.pet.journalDay = t; markActive(); addXp(P.CONFIG.xp.journal);
+    toast(`✍️ +${P.CONFIG.xp.journal} XP for writing today`);
+  }
+  function moodXp(k, m) {
+    const t = dayKey();
+    if (!m || k !== t || state.pet.moodDay === t) return;
+    state.pet.moodDay = t; markActive(); addXp(P.CONFIG.xp.mood);
+  }
+  // Little "+20 XP" that floats up from the buddy.
+  function xpPop(n) {
+    const card = document.querySelector('.mascot-card');
+    if (!card || card.offsetParent === null) return;
+    const s = el('span', 'xp-pop' + (n < 0 ? ' minus' : ''), `${n > 0 ? '+' : ''}${n} XP`);
+    card.append(s); setTimeout(() => s.remove(), 1300);
+  }
+  // Shows the buddy (your photo, or the mascot at your current life stage) in a box. Used for the logo and settings.
+  const Art = window.LoreArt;
+  const curStage = () => stageInfo(levelInfo(state.pet.xp).lvl);
+  function mascotSvg(id = state.mascot, mood = 'happy', stage) {
+    const st = curStage();
+    return Art.svg(id, stage === undefined ? st.i : stage, { mood, stars: st.stars });
+  }
+  async function drawAvatar(box, mood = 'happy') {
     if (usePhoto() && booted) {
       const u = await media.url(state.profile.photo);
       if (u) { const img = el('img'); img.alt = ''; img.src = u; box.replaceChildren(img); return; }
     }
-    box.textContent = face || (MASCOTS[state.mascot] || MASCOTS.sprout).emoji;
+    box.innerHTML = mascotSvg(state.mascot, mood); // trusted: drawn by art.js, no user text inside
   }
+  // One shared set of moods for every mascot.
+  function buddyMood() {
+    const total = state.tasks.length, done = state.tasks.filter((t) => t.done).length;
+    const h = new Date().getHours();
+    if (total && done === total) return 'done';
+    if (h >= 22 || h < 6) return 'sleepy';
+    if (state.pet.happy < 30) return 'sad';
+    if (state.wilted && done === 0) return 'droopy';
+    if (done > 0) return 'happy';
+    return 'idle';
+  }
+
+  // ----- Life stage evolution: old look glows → flash → new look pops in, with confetti -----
+  function evolve(from, to) {
+    const box = $('evolve');
+    if (!box) return;
+    const st = P.CONFIG.stages[to];
+    const name = buddyName();
+    const oldSvg = usePhoto() ? '' : Art.svg(state.mascot, from, { mood: 'happy' });
+    const newSvg = usePhoto() ? '' : Art.svg(state.mascot, to, { mood: 'happy', stars: curStage().stars });
+    $('evoArt').innerHTML = oldSvg || '⭐';
+    $('evoArt').className = 'evo-art glow';
+    $('evoText').textContent = `${name} is growing up…`;
+    box.hidden = false;
+    setTimeout(() => { $('evoFlash').classList.remove('go'); void $('evoFlash').offsetWidth; $('evoFlash').classList.add('go'); }, 1300);
+    setTimeout(() => {
+      $('evoArt').innerHTML = newSvg || '🌟';
+      $('evoArt').className = 'evo-art pop';
+      $('evoText').textContent = `${name} grew into a ${st.name}! 🎉`;
+      confetti(['🎉', '⭐', '✨']);
+      toast(`${name} grew into a ${st.name}! 🎉`);
+      renderMascot(true);
+    }, 1600);
+    setTimeout(() => { box.hidden = true; }, 5200);
+  }
+
+  // ----- Leagues -----
+  const LEAGUES = P.CONFIG.leagues;
+  function leagueBadge(l, size = 44) {
+    const id = 'lb' + Math.random().toString(36).slice(2, 8);
+    return `<svg viewBox="0 0 48 52" width="${size}" height="${size * 52 / 48}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${l.c2}"/><stop offset="1" stop-color="${l.c}"/></linearGradient></defs>`
+      + `<path d="M24 2 L44 10 V26 C44 40 34 47 24 50 C14 47 4 40 4 26 V10 Z" fill="url(#${id})" stroke="#2b2730" stroke-width="2.4" stroke-linejoin="round"/>`
+      + `<path d="M24 7 L39 13 V26 C39 36 32 42 24 44.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>`
+      + `<text x="24" y="33" text-anchor="middle" font-size="18">${l.e}</text></svg>`;
+  }
+  const fmtXp = (n) => Math.round(n).toLocaleString();
+  function weekStats() {
+    const weeks = P.weekTotals(state.xpLog);
+    const wk = P.weekKey(dayKey());
+    const prev = addDays(wk, -7);
+    return { weeks, wk, thisWeek: weeks[wk] || 0, lastWeek: weeks[prev] || 0 };
+  }
+  function renderLeague() {
+    const card = $('leagueCard');
+    if (!card) return;
+    const L = P.leagueInfo(state.pet.totalXp || 0);
+    const { thisWeek, lastWeek } = weekStats();
+    const diff = lastWeek ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null;
+    $('lgBadge').innerHTML = leagueBadge(L.league, 44);
+    $('lgName').textContent = `${L.league.name} league`;
+    $('lgFill').style.width = `${L.pct * 100}%`;
+    $('lgFill').style.background = `linear-gradient(90deg, ${L.league.c2}, ${L.league.c})`;
+    $('lgNext').textContent = L.next ? `${fmtXp(L.toNext)} XP to ${L.next.name} ${L.next.e}` : 'Top league! 💎';
+    $('lgWeek').textContent = `This week: ${fmtXp(thisWeek)} XP` + (diff === null ? '' : ` ${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%`);
+    $('lgWeek').className = 'lg-week ' + (diff === null ? '' : diff >= 0 ? 'up' : 'down');
+  }
+  function promote(i) {
+    const l = LEAGUES[i];
+    $('promoBadge').innerHTML = leagueBadge(l, 120);
+    $('promoTitle').textContent = `${l.name} league!`;
+    $('promoText').textContent = `${buddyName()} is cheering! You climbed to ${l.name} ${l.e} with ${fmtXp(state.pet.totalXp)} lifetime XP.`;
+    $('promoArt').innerHTML = usePhoto() ? '' : mascotSvg(state.mascot, 'done');
+    $('promo').style.setProperty('--lc', l.c);
+    $('promo').hidden = false;
+    confetti(['🎉', l.e, '⭐']);
+    setTimeout(() => confetti([l.e, '✨']), 900);
+  }
+  $('promoClose').addEventListener('click', () => { $('promo').hidden = true; });
+
+  function weekLabel(wk) {
+    const a = parseKey(wk), b = parseKey(addDays(wk, 6));
+    const f = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return `${f(a)} – ${f(b)}`;
+  }
+  function openLeaderboard() {
+    const total = state.pet.totalXp || 0;
+    const L = P.leagueInfo(total);
+    const ladder = el('div', 'ladder');
+    [...LEAGUES].map((l, i) => ({ l, i })).reverse().forEach(({ l, i }) => {
+      const row = el('div', 'rung' + (i === L.i ? ' me' : i > L.i ? ' locked' : ' done'));
+      row.style.setProperty('--lc', l.c);
+      const b = el('span', 'rung-badge'); b.innerHTML = leagueBadge(l, 34);
+      const info = el('span', 'rung-info');
+      info.append(el('b', '', l.name), el('small', '', i > L.i ? `🔒 ${fmtXp(l.min - total)} XP to go` : i === L.i ? `You · ${fmtXp(total)} XP` : `✓ reached · ${fmtXp(l.min)} XP`));
+      row.append(b, info);
+      if (i === L.i) row.append(el('span', 'rung-you', 'YOU'));
+      ladder.append(row);
+    });
+    const { weeks, wk } = weekStats();
+    const ranked = Object.entries(weeks).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const list = el('ol', 'best-weeks');
+    ranked.slice(0, 10).forEach(([w, v], i) => {
+      const li = el('li', w === wk ? 'cur' : '');
+      li.append(el('span', 'bw-rank', ['🥇', '🥈', '🥉'][i] || `#${i + 1}`), el('span', 'bw-week', weekLabel(w) + (w === wk ? ' · this week' : '')), el('b', '', `${fmtXp(v)} XP`));
+      list.append(li);
+    });
+    const myRank = ranked.findIndex(([w]) => w === wk);
+    const best = ranked[0] ? ranked[0][1] : 0;
+    const weekNote = el('p', 'hint', !ranked.length ? 'Earn some XP and your weeks show up here.'
+      : myRank === 0 ? '🔥 This is your best week ever. Keep it going!'
+        : `This week: ${fmtXp(weeks[wk] || 0)} XP. ${fmtXp(best - (weeks[wk] || 0) + 1)} more XP beats your record.`);
+    const lvl = levelInfo(state.pet.xp).lvl;
+    const daysActive = new Set([...Object.keys(state.xpLog).filter((k) => state.xpLog[k] > 0), ...Object.keys(state.days).filter((k) => dayHasStuff(state.days[k]))]).size;
+    const stat = (big, small) => { const d = el('div'); d.append(el('b', '', big), el('small', '', small)); return d; };
+    const stats = el('div', 'lb-stats');
+    stats.append(stat(fmtXp(total), 'lifetime XP'), stat(`Lv ${lvl}`, stageInfo(lvl).label), stat(`🔥 ${currentStreak()}`, 'current streak'),
+      stat(`${state.pet.bestStreak || 0}`, 'longest streak'), stat(fmtXp(best), 'best week'), stat(String(daysActive), 'days active'));
+    const sec = (title, ...kids) => { const c = el('section', 'card'); c.append(el('h3', '', title), ...kids); return c; };
+    window.Dayzy.openX('leagues & records', sec('🏆 your league ladder', el('p', 'hint', 'Climb by earning XP. It’s just you, beating your own record.'), ladder),
+      sec('📅 my best weeks', weekNote, list), sec('📊 stats', stats));
+  }
+  $('leagueCard').addEventListener('click', openLeaderboard);
+  $('leaguesBtn').addEventListener('click', openLeaderboard);
+
+  // ----- Life journey: all 9 stages for the chosen mascot -----
+  function openJourney() {
+    const lvl = levelInfo(state.pet.xp).lvl, cur = stageInfo(lvl).i;
+    const row = el('div', 'journey');
+    P.CONFIG.stages.forEach((s, i) => {
+      const t = el('div', 'jr-stage' + (i < cur ? ' reached' : i === cur ? ' current' : ' locked'));
+      const art = el('div', 'jr-art'); art.innerHTML = Art.svg(state.mascot, i, { mood: i <= cur ? 'happy' : 'idle' });
+      t.append(art, el('b', '', s.name), el('small', '', i <= cur ? (i === cur ? 'now' : '✓') : `Lv ${s.min}`));
+      row.append(t);
+    });
+    const next = P.CONFIG.stages[cur + 1];
+    const note = next ? `${fmtXp(P.xpToStart(next.min) - state.pet.xp)} XP until ${buddyName()} becomes a ${next.name}.` : `${buddyName()} is a Legend! Every 3 more levels adds a star ★ and a bigger golden glow.`;
+    window.Dayzy.openX('life journey', el('p', 'hint', `Every mascot grows up the same way. Your progress belongs to you, so switching mascots keeps your stage.`), row, el('p', 'jr-note', note));
+    requestAnimationFrame(() => { const c = row.querySelector('.current'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  }
+  $('journeyBtn').addEventListener('click', openJourney);
 
   // ================= TODAY =================
   let lastMood = '', lastLine = '';
@@ -504,10 +752,11 @@
     $('onceEmpty').hidden = once.length > 0;
     $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     const tk = dayKey();
-    moodRow($('todayMoods'), (peekDay(tk) || {}).mood, (m) => { getDay(tk).mood = m; save(); renderToday(); if (m) toast(`${moodOf(m).e} logged for today`); });
+    moodRow($('todayMoods'), (peekDay(tk) || {}).mood, (m) => { getDay(tk).mood = m; moodXp(tk, m); save(); renderToday(); if (m) toast(`${moodOf(m).e} logged for today`); });
     $('bdayBanner').hidden = !isBirthday(tk);
     renderMascot();
     renderLive();
+    if (typeof renderNotifAsk === 'function') renderNotifAsk();
   }
 
   // Live tracker line at the top of Today: progress, next task and time until reset.
@@ -533,42 +782,41 @@
     const total = state.tasks.length;
     const done = state.tasks.filter((t) => t.done).length;
     const left = total - done;
-    const mood = total === 0 ? 'empty' : done === 0 ? 'start' : left === 0 ? 'done' : 'some';
-    const best = Math.max(0, ...state.tasks.filter((t) => t.type === 'daily').map((t) => (t.streak || 0) + (t.done ? 1 : 0)));
-    const wilted = !!state.wilted && mood !== 'done';
+    const prog = total === 0 ? 'empty' : done === 0 ? 'start' : left === 0 ? 'done' : 'some';
+    const wilted = !!state.wilted && prog !== 'done';
     const { lvl, into, need } = levelInfo(state.pet.xp);
-    const stage = stageFor(lvl);
+    const st = stageInfo(lvl);
     const happy = state.pet.happy;
-    const hour = new Date().getHours();
-    const sleepy = (hour >= 22 || hour < 6) && !usePhoto();
-    const faceTxt = (m.face && m.face(mood, { best, wilted })) || m.emoji;
+    const mood = buddyMood();
     const face = $('mascotFace');
-    if (usePhoto()) drawAvatar(face); else face.textContent = faceTxt;
+    if (usePhoto()) drawAvatar(face); else face.innerHTML = mascotSvg(state.mascot, mood);
     face.classList.toggle('photo', usePhoto());
-    face.style.setProperty('--grow', usePhoto() ? 1 : stage.scale);
-    $('mascotBadge').textContent = stage.badge || '';
-    $('mascotZzz').hidden = !sleepy || mood === 'done';
+    $('mascotBadge').textContent = '';
+    $('mascotZzz').hidden = !(usePhoto() && mood === 'sleepy');
     const box = $('mascot');
-    box.classList.toggle('sad', happy < 30 && mood !== 'done');
-    box.classList.toggle('sleepy', sleepy && mood !== 'done');
+    box.classList.toggle('sad', mood === 'sad');
+    box.classList.toggle('sleepy', mood === 'sleepy');
     box.classList.toggle('glow', mood === 'done');
-    const who = usePhoto() ? (state.profile.name || 'You') : (state.profile.name ? `${state.profile.name}’s ${m.name}` : m.name);
-    $('mascotName').textContent = `${who} · Lv ${lvl} ${stage.name}`;
+    box.classList.toggle('wobble', st.i === 1);
+    box.classList.toggle('legend', st.i === 8);
+    const who = usePhoto() ? (state.profile.name || 'You') : m.name;
+    $('mascotName').textContent = `${who} · Lv ${lvl} ${st.label}`;
     const hearts = Math.ceil(happy / 20);
     $('petHearts').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts);
     $('petHearts').setAttribute('aria-label', `Happiness ${happy} out of 100`);
-    $('petXp').textContent = `${into}/${need} XP`;
+    $('petXp').textContent = `${fmtXp(into)}/${fmtXp(need)} XP`;
     $('xpFill').style.width = `${(into / need) * 100}%`;
-    const lineKey = mood + (wilted ? '-wilt' : '');
+    const lineKey = prog + (wilted ? '-wilt' : '');
     if (forceNew || lineKey !== lastMood || !lastLine) {
-      lastLine = pick(wilted && lines.wilt && mood !== 'empty' ? lines.wilt : lines[mood]);
-      if (mood === 'done' && lastMood && !lastMood.startsWith('done')) { bounce(); confetti(['🎉', usePhoto() ? '⭐' : m.emoji]); }
+      lastLine = pick(wilted && lines.wilt && prog !== 'empty' ? lines.wilt : lines[prog]);
+      if (prog === 'done' && lastMood && !lastMood.startsWith('done')) { bounce(); confetti(['🎉', '⭐']); }
     }
     lastMood = lineKey;
-    const sadLine = happy < 30 && mood !== 'done' && mood !== 'empty' ? ' (feeling a bit low… a task would cheer me up)' : '';
+    const sadLine = happy < 30 && prog !== 'done' && prog !== 'empty' ? ' (feeling a bit low… a task would cheer me up)' : '';
     $('mascotLine').textContent = lastLine.replace('{left}', left) + sadLine;
     $('barFill').style.width = total ? `${(done / total) * 100}%` : '0';
-    drawAvatar($('logoAv'), faceTxt);
+    drawAvatar($('logoAv'), mood === 'sleepy' ? 'sleepy' : 'happy');
+    renderLeague();
     scheduleNotify();
   }
 
@@ -591,16 +839,17 @@
     const today = dayKey();
     t.done = !t.done;
     // XP, happiness and the done-count for the monthly magazine. Unticking takes them back.
+    const X = P.CONFIG.xp;
     if (t.done && t.xpOn !== today) {
-      t.xpOn = today; state.pet.happy = clamp(state.pet.happy + 8); addXp(10);
+      t.xpOn = today; state.pet.happy = clamp(state.pet.happy + 8); markActive(); addXp(X.task);
       state.doneLog[today] = (state.doneLog[today] || 0) + 1;
     } else if (!t.done && t.xpOn === today) {
-      t.xpOn = ''; state.pet.happy = clamp(state.pet.happy - 8); addXp(-10);
+      t.xpOn = ''; state.pet.happy = clamp(state.pet.happy - 8); addXp(-X.task);
       state.doneLog[today] = Math.max(0, (state.doneLog[today] || 1) - 1);
     }
     const allDone = state.tasks.length > 0 && state.tasks.every((x) => x.done);
-    if (allDone && state.pet.bonusDay !== today) { state.pet.bonusDay = today; addXp(15); }
-    else if (!allDone && state.pet.bonusDay === today && !t.done) { state.pet.bonusDay = ''; addXp(-15); }
+    if (allDone && state.pet.bonusDay !== today) { state.pet.bonusDay = today; addXp(X.allDone); toast(`🎉 All done! +${X.allDone} XP bonus`); }
+    else if (!allDone && state.pet.bonusDay === today && !t.done) { state.pet.bonusDay = ''; addXp(-X.allDone); }
     save(); renderToday();
     if (t.done && !allDone) hop();
   }
@@ -643,25 +892,77 @@
   const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator && 'caches' in window;
   let notifyTimer = null;
   function scheduleNotify() { clearTimeout(notifyTimer); notifyTimer = setTimeout(updateNotification, 400); }
+  // The notification icon: the mascot at its current stage and mood, drawn to a small PNG (cached).
+  let iconCache = { key: '', url: '' };
+  function mascotPng(mood) {
+    const st = curStage();
+    const key = `${state.mascot}-${st.i}-${st.stars}-${mood}`;
+    if (iconCache.key === key) return Promise.resolve(iconCache.url);
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 192;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fbf6ec'; ctx.beginPath(); ctx.arc(96, 96, 96, 0, Math.PI * 2); ctx.fill();
+          ctx.drawImage(img, 6, 6, 180, 180);
+          iconCache = { key, url: c.toDataURL('image/png') };
+          res(iconCache.url);
+        } catch (e) { res(''); }
+      };
+      img.onerror = () => res('');
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Art.svg(state.mascot, st.i, { mood, stars: st.stars }));
+    });
+  }
   async function updateNotification() {
     if (!canNotify() || !booted) return;
     try {
       const m = MASCOTS[state.mascot] || MASCOTS.sprout;
-      const { lvl } = levelInfo(state.pet.xp);
+      const lvl = levelInfo(state.pet.xp).lvl, st = stageInfo(lvl);
       const hearts = Math.ceil(state.pet.happy / 20);
       const names = !!state.notifyNames && !Vault.on;
+      const L = P.leagueInfo(state.pet.totalXp || 0);
+      const streak = currentStreak();
+      const enabled = !!state.notify && Notification.permission === 'granted';
       const snap = {
-        enabled: !!state.notify && Notification.permission === 'granted', names, date: dayKey(),
-        mascotId: state.mascot, name: usePhoto() ? (state.profile.name || 'You') : m.name, lvl, stage: stageFor(lvl).name,
+        enabled, hourly: !!(state.hourly && state.hourly.on), names, date: dayKey(),
+        mascotId: state.mascot, name: usePhoto() ? (state.profile.name || 'You') : m.name, lvl, stage: st.label,
+        label: `${usePhoto() ? (state.profile.name || 'You') : m.name} · Lv ${lvl} ${st.label}`,
         hearts: '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts),
+        league: L.next ? `${L.league.e} ${L.league.name}, ${fmtXp(L.toNext)} XP to ${L.next.name}` : `${L.league.e} ${L.league.name}`,
+        streak: streak >= 2 ? `🔥 ${streak}-day streak` : '',
+        icon: usePhoto() ? '' : await mascotPng(buddyMood() === 'sleepy' ? 'sleepy' : 'happy'),
         tasks: state.tasks.map((t) => ({ id: t.id, text: names ? t.text : '', type: t.type, done: !!t.done }))
       };
       await (await caches.open(NOTE_CACHE)).put('snapshot', new Response(JSON.stringify(snap)));
       const reg = await navigator.serviceWorker.ready;
       if (snap.enabled) { if (reg.active) reg.active.postMessage({ type: 'notify' }); }
+      else if (snap.hourly) { /* hourly only: leave the last check-in where it is */ }
       else (await reg.getNotifications({ tag: 'progress' })).forEach((n) => n.close());
     } catch (e) { /* notifications are optional */ }
   }
+  // Friendly "want me in your notification bar?" card, shown once after setup (and after installing on iPhone).
+  function renderNotifAsk() {
+    const box = $('notifAsk');
+    const show = booted && prefs().onboarded && canNotify() && Notification.permission !== 'denied' && !(state.notify && Notification.permission === 'granted') && !state.askedNotify
+      && !(isIOSDevice && !isStandalone());
+    box.hidden = !show;
+    if (!show) return;
+    $('naTitle').textContent = `Want ${buddyName()} in your notification bar?`;
+    $('naArt').innerHTML = usePhoto() ? '🔔' : mascotSvg(state.mascot, 'happy');
+  }
+  async function turnOnLive() {
+    const perm = await Notification.requestPermission();
+    state.notify = perm === 'granted';
+    state.askedNotify = true;
+    save(); renderNotifUI(); renderNotifAsk(); updateNotification();
+    if (state.notify) {
+      toast(`🔔 ${buddyName()} is in your notification bar now`);
+      try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.register('refresh-progress', { minInterval: 6 * 3600 * 1000 }); } catch (e) { /* optional */ }
+    } else toast('No problem. You can turn it on later in Settings → Notifications.');
+  }
+  $('naAllow').addEventListener('click', turnOnLive);
+  $('naLater').addEventListener('click', () => { state.askedNotify = true; save(); renderNotifAsk(); });
   async function applyFromNotification() {
     if (!canNotify() || !booted) return;
     try {
@@ -673,34 +974,114 @@
         const today = dayKey();
         list.forEach((p) => { const t = findTask(p.id); if (t && !t.done && p.date === today) toggleTask(p.id); });
       }
-      if (await c.match('notif-off')) { await c.delete('notif-off'); state.notify = false; save(); renderNotifUI(); }
+      if (await c.match('notif-off')) { await c.delete('notif-off'); state.notify = false; state.hourly.on = false; save(); renderNotifUI(); renderHourlyUI(); }
     } catch (e) { /* ignore */ }
   }
   function renderNotifUI() {
     const btn = $('notifBtn'), st = $('notifStatus');
     $('notifNames').checked = !!state.notifyNames && !Vault.on;
     $('notifNames').disabled = Vault.on;
-    if (!canNotify()) { btn.disabled = true; st.textContent = 'This browser can’t show notifications. On iPhone, add the app to your Home Screen first.'; return; }
+    const platform = isIOSDevice
+      ? 'iPhone: works only when Lore is added to your Home Screen (iOS 16.4+). It shows as a normal notification. Web apps can’t use the lock-screen Live Activity or Dynamic Island.'
+      : 'Android: stays in your notification bar while Lore is installed or open in Chrome, and updates as you go. You can still swipe it away.';
+    if (!canNotify()) { btn.disabled = true; st.textContent = (isIOSDevice ? 'Add Lore to your Home Screen first (Settings → Install the app). ' : 'This browser can’t show notifications. ') + platform; return; }
     const on = state.notify && Notification.permission === 'granted';
+    btn.disabled = false;
     btn.textContent = on ? '🔕 Turn off' : '🔔 Turn on';
-    st.textContent = Notification.permission === 'denied' ? 'Notifications are blocked for this app. Allow them in your phone’s settings.'
-      : (on ? 'On. Swipe it away anytime, or tap “Turn off” on it.' : 'Off.') + (Vault.on ? ' Task names stay hidden while the lock is on.' : '');
+    st.textContent = (Notification.permission === 'denied' ? 'Notifications are blocked for this app. Allow them in your phone’s settings. '
+      : on ? 'On. ' : 'Off. ') + platform + (Vault.on ? ' Task names stay hidden while the lock is on.' : '');
   }
   $('notifBtn').addEventListener('click', async () => {
     if (!canNotify()) return;
     if (state.notify && Notification.permission === 'granted') { state.notify = false; save(); renderNotifUI(); updateNotification(); return; }
-    const perm = await Notification.requestPermission();
-    state.notify = perm === 'granted';
-    save(); renderNotifUI(); updateNotification();
-    if (state.notify) {
-      toast('Live progress notification is on 🔔');
-      try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.register('refresh-progress', { minInterval: 6 * 3600 * 1000 }); } catch (e) { /* optional */ }
-    }
+    turnOnLive();
   });
   $('notifNames').addEventListener('change', (e) => { state.notifyNames = e.target.checked; save(); updateNotification(); });
 
+  // ---------- Hourly notification ----------
+  // Phones only let a web app pop a notification while it's closed if a server "wakes" it (a push).
+  // Our push server (push-server/) sends an empty push once an hour between the hours you choose.
+  // It only knows your phone's push address, your time zone and those hours. Never your tasks.
+  const CFG = window.LORE_CONFIG || {};
+  const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const hasPushServer = () => !!(CFG.pushServer && CFG.vapidPublicKey);
+  const canPush = () => 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
+  const b64ToBytes = (b) => { const p = '='.repeat((4 - (b.length % 4)) % 4); return Uint8Array.from(atob((b + p).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
+  const hourLabel = (h) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' });
+  (() => {
+    const opts = () => Array.from({ length: 24 }, (_, h) => { const o = el('option', '', hourLabel(h)); o.value = String(h); return o; });
+    $('hourlyFrom').replaceChildren(...opts()); $('hourlyTo').replaceChildren(...opts());
+  })();
+  function renderHourlyUI() {
+    const h = state.hourly;
+    $('hourlyFrom').value = String(h.from); $('hourlyTo').value = String(h.to);
+    $('hourlyBtn').textContent = h.on ? '🔕 Turn off hourly' : '⏰ Turn on hourly';
+    let msg;
+    if (!canPush()) msg = isIOSDevice ? 'On iPhone, first add Lore to your Home Screen (Settings → Install the app), then open it from there.' : 'This browser can’t do this. Try Chrome.';
+    else if (Notification.permission === 'denied') msg = 'Notifications are blocked for this app. Allow them in your phone’s settings.';
+    else if (!h.on) msg = 'Off.';
+    else if (hasPushServer()) msg = `On: every hour from ${hourLabel(h.from)} until ${hourLabel(h.to)}, even when the app is closed.`;
+    else msg = 'On, but the hourly server isn’t set up yet, so your phone decides when to show it (often only a few times a day). See push-server/README.md to make it exactly hourly.';
+    $('hourlyStatus').textContent = msg;
+  }
+  async function pushSubscribe() {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CFG.vapidPublicKey) });
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const r = await fetch(CFG.pushServer.replace(/\/$/, '') + '/subscribe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON(), tz, from: state.hourly.from, to: state.hourly.to })
+    });
+    if (!r.ok) throw new Error('server');
+  }
+  async function pushUnsubscribe() {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) return;
+      if (hasPushServer()) await fetch(CFG.pushServer.replace(/\/$/, '') + '/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe();
+    } catch (e) { /* ignore */ }
+  }
+  async function hourlyOn() {
+    if (!canPush()) { renderHourlyUI(); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { renderHourlyUI(); return; }
+    state.hourly.on = true; save();
+    try {
+      if (hasPushServer()) await pushSubscribe();
+      else {
+        // No server yet: ask the phone to wake us about hourly. The phone decides (only works for installed apps on Android).
+        try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.register('hourly-progress', { minInterval: 3600 * 1000 }); } catch (e) { /* phone said no */ }
+      }
+      toast('⏰ Hourly notifications are on');
+    } catch (e) { toast('Couldn’t reach the hourly server. Check your internet and try again.'); state.hourly.on = false; save(); }
+    updateNotification(); renderHourlyUI();
+  }
+  async function hourlyOff() {
+    state.hourly.on = false; save();
+    await pushUnsubscribe();
+    try { const reg = await navigator.serviceWorker.ready; if (reg.periodicSync) await reg.periodicSync.unregister('hourly-progress'); } catch (e) { /* ignore */ }
+    updateNotification(); renderHourlyUI();
+  }
+  $('hourlyBtn').addEventListener('click', () => (state.hourly.on ? hourlyOff() : hourlyOn()));
+  const hoursChanged = () => {
+    state.hourly.from = +$('hourlyFrom').value; state.hourly.to = +$('hourlyTo').value; save(); renderHourlyUI();
+    if (state.hourly.on && hasPushServer()) pushSubscribe().catch(() => toast('Couldn’t update the hours. Try again with internet.'));
+  };
+  $('hourlyFrom').addEventListener('change', hoursChanged);
+  $('hourlyTo').addEventListener('change', hoursChanged);
+
   // Tells the offline helper which mascot to use for the home screen icon.
   function syncIcon() {
+    // Browser tab icon, iPhone home-screen icon and the install manifest follow the chosen mascot
+    // (the default Lore icon until a mascot has been picked during setup).
+    const picked = prefs().onboarded ? state.mascot : '';
+    $('faviconLink').href = picked ? `m-${picked}-192.png` : 'lore-192.png';
+    $('appleIconLink').href = picked ? `m-${picked}-180.png` : 'lore-180.png';
+    $('manifestLink').href = `manifest.json?m=${picked || 'lore'}`;
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.ready.then((reg) => { if (reg.active) reg.active.postMessage({ type: 'mascot', id: state.mascot }); }).catch(() => {});
   }
@@ -792,7 +1173,7 @@
     const ta = $('pageText');
     ta.value = d.text;
     growText();
-    moodRow($('pageMoods'), d.mood, (m) => { getDay(pageKey).mood = m; save(); renderPage(); refreshBehind(); });
+    moodRow($('pageMoods'), d.mood, (m) => { getDay(pageKey).mood = m; moodXp(pageKey, m); save(); renderPage(); refreshBehind(); });
     renderPrompt();
     renderMedia(d);
     renderStickers();
@@ -810,7 +1191,7 @@
     const ta = $('pageText');
     const q = promptFor(pageKey);
     ta.value = ta.value.trim() ? `${ta.value.replace(/\s+$/, '')}\n\n${q}\n` : `${q}\n`;
-    getDay(pageKey).text = ta.value; save(); growText();
+    getDay(pageKey).text = ta.value; journalXp(pageKey); save(); growText();
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
     refreshBehind();
   });
@@ -822,9 +1203,9 @@
   $('pageText').addEventListener('input', () => {
     growText();
     clearTimeout(textTimer);
-    textTimer = setTimeout(() => { getDay(pageKey).text = $('pageText').value; save(); }, 300);
+    textTimer = setTimeout(() => { getDay(pageKey).text = $('pageText').value; journalXp(pageKey); save(); }, 300);
   });
-  function flushText() { clearTimeout(textTimer); const v = $('pageText').value; if (v !== (peekDay(pageKey) || { text: '' }).text) { getDay(pageKey).text = v; save(); } }
+  function flushText() { clearTimeout(textTimer); const v = $('pageText').value; if (v !== (peekDay(pageKey) || { text: '' }).text) { getDay(pageKey).text = v; journalXp(pageKey); save(); } }
 
   $('pageClose').addEventListener('click', () => { flushText(); closeSheet(); });
   $('pageSheet').addEventListener('closed', () => { flushText(); selectSticker(null); refreshBehind(); });
@@ -860,18 +1241,13 @@
     renderPage(); refreshBehind();
   }
 
-  $('photoInput').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const blob = await shrinkImage(file, 1400);
-      const id = 'p_' + uid();
-      await media.put(id, blob);
-      getDay(pageKey).media.push({ id, kind: 'photo' });
-      save(); renderPage(); refreshBehind();
-      toast('📷 Photo stuck on the page');
-    } catch (err) { toast('Couldn’t add that photo.'); }
+  onPhoto(['photoCam', 'photoInput'], async (blob) => {
+    flushText();
+    const id = 'p_' + uid();
+    await media.put(id, blob);
+    getDay(pageKey).media.push({ id, kind: 'photo' });
+    save(); renderPage(); refreshBehind();
+    toast('📷 Photo stuck on the page');
   });
 
   $('popBtn').addEventListener('click', () => confetti(['🎉', '✨', '💖']));
@@ -1021,7 +1397,7 @@
       await renderTray();
       addSticker({ k: 'img', v: id });
       toast('Sticker added to your collection ✨ (hold it in the tray to delete)');
-    } catch (err) { toast('Couldn’t use that image.'); }
+    } catch (err) { toast(photoErrorText(err)); }
   }
 
   function deleteCustomSticker(id) {
@@ -1532,7 +1908,7 @@
     state = await loadAsync();
     booted = true;
     rollover(); save(); lastLine = '';
-    applyTheme(); applyProfile(); renderToday(); updateCountdown();
+    applyTheme(); applyProfile(); syncIcon(); renderToday(); updateCountdown();
     showLocked(false); showSub(currentSub, true);
     if (!$('settingsSheet').hidden) renderSettings();
     applyFromNotification(); updateNotification();
@@ -1598,7 +1974,7 @@
     // Settings that hold private stuff only show when the app is unlocked.
     document.querySelectorAll('.me-only').forEach((n) => { n.hidden = !booted; });
     $('settingsLockedNote').hidden = booted;
-    if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); }
+    if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); renderHourlyUI(); }
     const on = Vault.on;
     $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open the app.'
       : Vault.method === 'passkey' ? 'On. Opens with Face ID, your fingerprint or your phone passcode. Everything is scrambled on this phone.'
@@ -1617,9 +1993,11 @@
       const b = el('button');
       b.type = 'button';
       b.setAttribute('aria-pressed', String(id === state.mascot && !usePhoto()));
-      b.append(el('span', 'emo', m.emoji), el('span', 'nm', m.name));
+      const art = el('span', 'emo'); art.innerHTML = mascotSvg(id, 'happy');
+      b.append(art, el('span', 'nm', m.name));
       b.addEventListener('click', () => {
         const changed = state.mascot !== id;
+        // Only the look changes. XP, level, life stage and league belong to you and stay exactly the same.
         state.mascot = id; state.profile.avatar = 'mascot';
         save(); lastLine = ''; renderToday(); bounce(); syncIcon(); onPick();
         if (changed) toast(`${m.name} is your buddy, logo and app icon now. The home screen icon can take up to a day to change.`);
@@ -1642,14 +2020,14 @@
   }
   async function setPhoto(file) {
     try {
-      const blob = await shrinkImage(file, 400);
+      const blob = await shrinkImage(file, 600);
       const id = 'a_' + uid();
       await media.put(id, blob);
       if (state.profile.photo) media.del(state.profile.photo).catch(() => {});
       state.profile.photo = id; state.profile.avatar = 'photo';
       save(); lastLine = ''; renderToday();
       return true;
-    } catch (e) { toast('Couldn’t use that photo.'); return false; }
+    } catch (e) { toast(photoErrorText(e)); return false; }
   }
   function renderProfileUI() {
     drawAvatar($('profileAv'));
@@ -1664,10 +2042,10 @@
     if (b.dataset.v === 'photo' && !state.profile.photo) { state.profile.avatar = 'photo'; renderProfileUI(); $('avatarInput').click(); return; }
     state.profile.avatar = b.dataset.v; save(); lastLine = ''; renderToday(); renderProfileUI(); renderPicker();
   }));
-  $('avatarInput').addEventListener('change', async (e) => {
+  ['avatarCam', 'avatarInput'].forEach((id) => $(id).addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f && await setPhoto(f)) { renderProfileUI(); renderPicker(); toast('📷 Your photo is your buddy now'); }
-  });
+  }));
   document.querySelectorAll('#genderSeg button').forEach((b) => b.addEventListener('click', () => {
     setGender(b.dataset.v); renderProfileUI();
     toast(b.dataset.v === 'girl' ? '🩸 Period tracker is on (Cycle tab). You can hide it below.' : 'Period tracker is hidden. You can turn it back on below.');
@@ -1703,15 +2081,16 @@
     drawStep2();
     showStep(2);
   }));
-  $('obPhoto').addEventListener('change', async (e) => {
+  ['obCam', 'obPhoto'].forEach((id) => $(id).addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (f && await setPhoto(f)) { toast('📷 Got it! Your photo will be your buddy.'); document.querySelectorAll('#obMascots button').forEach((x) => x.setAttribute('aria-pressed', 'false')); }
-  });
+  }));
   $('obName').addEventListener('input', (e) => { state.profile.name = e.target.value.trim().slice(0, 24); save(); });
   $('obDone').addEventListener('click', () => {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), onboarded: true })); } catch (e) { /* ignore */ }
     $('onboard').hidden = true;
     document.body.classList.remove('locked');
+    syncIcon(); if (typeof renderInstall === 'function') renderInstall();
     lastLine = ''; renderToday(); showSub('today');
     confetti(['✨', '⭐']);
     toast(state.profile.name ? `Welcome, ${state.profile.name}! 👋` : 'Welcome! 👋');
@@ -1824,8 +2203,14 @@
         font: FONTS.some(([v]) => v === data.font) ? data.font : 'hand',
         cycleOn: data.cycleOn !== undefined ? !!data.cycleOn : cycle.periods.length > 0,
         profile: { ...freshProfile(), gender: ['girl', 'boy'].includes(prof.gender) ? prof.gender : state.profile.gender, name: typeof prof.name === 'string' ? prof.name.slice(0, 24) : '' },
-        pet: data.pet && Number.isFinite(data.pet.xp) ? { xp: Math.max(0, data.pet.xp), happy: clamp(Number(data.pet.happy) || 70), bonusDay: String(data.pet.bonusDay || '') } : freshPet(),
-        notify: state.notify, notifyNames: state.notifyNames
+        pet: data.pet && Number.isFinite(data.pet.xp) ? migratePet({
+          xp: Math.max(0, data.pet.xp), happy: clamp(Number(data.pet.happy) || 70), bonusDay: String(data.pet.bonusDay || ''),
+          ...(data.pet.xpVersion === 2 ? { xpVersion: 2, totalXp: Math.max(0, +data.pet.totalXp || 0), league: Math.max(0, Math.min(9, +data.pet.league || 0)),
+            streak: Math.max(0, +data.pet.streak || 0), bestStreak: Math.max(0, +data.pet.bestStreak || 0), lastActive: dk(data.pet.lastActive) ? data.pet.lastActive : '',
+            lastStage: Math.max(0, Math.min(8, +data.pet.lastStage || 0)) } : {})
+        }) : state.pet,
+        xpLog: data.xpLog && typeof data.xpLog === 'object' ? Object.fromEntries(Object.entries(data.xpLog).filter(([k, v]) => dk(k) && Number.isFinite(v) && v >= 0)) : state.xpLog,
+        notify: state.notify, notifyNames: state.notifyNames, hourly: state.hourly
       };
       rollover(); save(); lastLine = ''; applyTheme(); applyProfile(); renderToday(); renderPicker(); renderBirthday(); syncIcon();
       toast('Backup restored ✓');
@@ -1835,7 +2220,7 @@
   $('wipeBtn').addEventListener('click', () => {
     if (!confirm('Delete EVERYTHING: tasks, journal pages, photos and videos? This can’t be undone.')) return;
     media.clearAll().catch(() => {});
-    state = { ...fresh(), mascot: state.mascot, theme: state.theme, palette: state.palette, profile: { ...freshProfile(), gender: state.profile.gender, name: state.profile.name }, cycleOn: state.cycleOn };
+    state = { ...fresh(), mascot: state.mascot, theme: state.theme, palette: state.palette, profile: { ...freshProfile(), gender: state.profile.gender, name: state.profile.name }, cycleOn: state.cycleOn, hourly: state.hourly, notify: state.notify };
     save(); lastLine = ''; renderToday(); renderPicker(); renderBirthday();
     toast('All cleared. Fresh start 🌱');
   });
@@ -1848,7 +2233,7 @@
 
   // Little helpers create.js uses (diary covers, junk journal, monthly magazine).
   window.Dayzy = {
-    MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, addDays, shrinkImage, uid, pick, STICKER_PACKS, WORD_STICKERS,
+    MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, addDays, shrinkImage, photoErrorText, uid, pick, STICKER_PACKS, WORD_STICKERS,
     get unlocked() { return booted; },
     get state() { return state; },
     save,
@@ -1892,6 +2277,7 @@
   else {
     state = load(); booted = true; showLocked(false); rollover(); save(); applyTheme(); applyProfile();
     if (!prefs().onboarded) startOnboarding();
+    syncIcon();
   }
   renderToday();
   updateCountdown();
@@ -1899,7 +2285,7 @@
   setInterval(tick, 20000);
   setInterval(() => { if (booted) renderMascot(); }, 5 * 60000); // sleepy look at night
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (!$('pageSheet').hidden) flushText(); } else { applyFromNotification(); tick(); }
+    if (document.hidden) { if (!$('pageSheet').hidden) flushText(); } else { applyFromNotification(); tick(); updateNotification(); renderNotifAsk(); }
   });
 
   // Long-press shortcuts on the home screen icon open the app with ?add=daily or ?add=once
@@ -1911,9 +2297,62 @@
     history.replaceState(null, '', location.pathname);
   }
 
+  // ================= INSTALL AS AN APP (PWA) =================
+  const APP_VERSION = '7';
+  $('appVersion').textContent = APP_VERSION;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; renderInstall(); });
+  window.addEventListener('appinstalled', () => { installEvent = null; renderInstall(); toast('📲 Lore is installed! Find it on your home screen.'); });
+  function renderInstall() {
+    const installed = isStandalone();
+    const dismissed = prefs().installDismissed;
+    // Only offer installing after a mascot is picked, so the app icon is the right one from the start.
+    $('installBanner').hidden = installed || !!dismissed || !prefs().onboarded || !(installEvent || isIOS);
+    $('installState').textContent = installed ? '✓ You’re using the installed app.'
+      : installEvent ? 'Tap below to add Lore to your home screen.'
+        : isIOS ? 'On iPhone, apps like this are added from Safari’s Share menu. Tap below for the steps.'
+          : 'Use your browser menu to install, tap below for the steps.';
+    $('installBtn2').hidden = installed;
+  }
+  async function doInstall() {
+    if (installEvent) {
+      installEvent.prompt();
+      const { outcome } = await installEvent.userChoice.catch(() => ({ outcome: '' }));
+      installEvent = null;
+      if (outcome !== 'accepted') toast('No problem. You can install it later from Settings.');
+      renderInstall();
+      return;
+    }
+    $('stepsIos').hidden = !isIOS;
+    $('stepsAndroid').hidden = isIOS;
+    openSheet($('installSheet'));
+  }
+  $('installBtn').addEventListener('click', doInstall);
+  $('installBtn2').addEventListener('click', doInstall);
+  $('installSheetClose').addEventListener('click', closeSheet);
+  $('installDismiss').addEventListener('click', () => {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), installDismissed: true })); } catch (e) { /* ignore */ }
+    renderInstall();
+  });
+  renderInstall();
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'pending') applyFromNotification(); });
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js')
-      .then(() => { if (booted) { syncIcon(); applyFromNotification(); updateNotification(); } }).catch(() => {}));
+    // When a new version takes over, reload once so the new name, look and features show up straight away.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      if (!$('pageSheet').hidden) flushText();
+      location.reload();
+    });
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+        if (booted) { syncIcon(); applyFromNotification(); updateNotification(); }
+      }).catch(() => {}));
   }
 })();

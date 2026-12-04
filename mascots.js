@@ -1,4 +1,5 @@
-// The 12 mascots from Little Tasks, shared with the journal.
+// The 12 mascots: names and what they say. Their drawings (9 life stages each) are in art.js.
+// Every mascot follows the same rules for growing up and moods (no special per-mascot rules).
 window.MASCOTS = {
   sprout: {
     emoji: '🌱', name: 'Sprout',
@@ -59,7 +60,6 @@ window.MASCOTS = {
   // These mascots change how they look depending on how your day is going.
   cloud: {
     emoji: '🌧️', name: 'Drizzle',
-    face: (mood) => ({ empty: '☁️', start: '🌧️', some: '⛅', done: '☀️' })[mood],
     empty: ['Just a quiet grey cloud. Add a task?'],
     start: ['Grumble. It’s raining. Do a task and maybe I’ll cheer up.', 'Drip. Drip. Hmph.'],
     some: ['The sun is peeking out… {left} more.', 'Less rain, more sun! {left} left.'],
@@ -68,7 +68,6 @@ window.MASCOTS = {
   },
   moon: {
     emoji: '🌙', name: 'Luna',
-    face: (mood) => ({ empty: '🌙', start: '🌚', some: '🌛', done: '🌝' })[mood],
     empty: ['Zzz… nothing to do… back to sleep…'],
     start: ['*yawn* Is it morning already? Fine, let’s start.', 'Still sleepy… one task will wake me up.'],
     some: ['Getting brighter! {left} to go.', 'Half awake and proud of you. {left} left.'],
@@ -78,7 +77,6 @@ window.MASCOTS = {
   dragon: {
     emoji: '🥚', name: 'Ember',
     // Grows up as your best streak gets longer
-    face: (mood, ctx) => ctx.best >= 7 ? '🐉' : ctx.best >= 3 ? '🐲' : ctx.best >= 1 ? '🦎' : '🥚',
     empty: ['*the egg wobbles* Feed me tasks so I can grow!'],
     start: ['Streaks make me grow. Let’s keep the fire going!', 'Rawr (tiny version). Let’s go!'],
     some: ['{left} more and I get stronger!', 'I can feel my wings growing. {left} left.'],
@@ -96,7 +94,6 @@ window.MASCOTS = {
   plant: {
     emoji: '🪴', name: 'Fern',
     // Wilts if you missed daily tasks yesterday, perks up when you finish today
-    face: (mood, ctx) => mood === 'done' ? '🪴' : ctx.wilted ? '🥀' : mood === 'empty' ? '🌿' : '🪴',
     empty: ['A little pot, waiting for something to do.'],
     start: ['Daily tasks are my water. Don’t forget me!', 'Leaves out, ready to grow.'],
     some: ['Ahh, that’s refreshing. {left} more sips.', 'Growing strong! {left} left.'],

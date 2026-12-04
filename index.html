@@ -4,19 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Privacy lock: the page only loads its own files. Photos and videos stay on the phone. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.workers.dev; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f3efe6">
   <title>Lore</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json" id="manifestLink">
+  <link rel="icon" href="lore-192.png" id="faviconLink">
+  <link rel="apple-touch-icon" sizes="180x180" href="lore-180.png" id="appleIconLink">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lore">
+  <meta name="application-name" content="Lore">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="top">
@@ -48,6 +49,13 @@
     <section class="sub" id="sub-today">
       <div class="bday-banner" id="bdayBanner" hidden>🎂 Happy birthday!! Today’s page has a little something for you.</div>
 
+      <section class="install-banner" id="installBanner" hidden>
+        <span class="ib-ico" aria-hidden="true">📲</span>
+        <span class="ib-text"><b>Get the Lore app</b><small>Add it to your home screen. Works offline.</small></span>
+        <button type="button" class="pill-btn small" id="installBtn">Install</button>
+        <button type="button" class="ib-x" id="installDismiss" aria-label="Not now">✕</button>
+      </section>
+
       <section class="live" id="liveStrip" aria-live="polite">
         <span class="live-dot" aria-hidden="true"></span>
         <span class="live-text" id="liveText"></span>
@@ -66,6 +74,25 @@
           <div class="bar xp" aria-hidden="true" title="Level progress"><span id="xpFill"></span></div>
           <div class="bar" aria-hidden="true" title="Today’s progress"><span id="barFill"></span></div>
         </div>
+      </section>
+
+      <button type="button" class="league-card" id="leagueCard" aria-label="Open leagues and records">
+        <span class="lg-badge" id="lgBadge"></span>
+        <span class="lg-info">
+          <b id="lgName"></b>
+          <span class="bar lg-bar"><span id="lgFill"></span></span>
+          <span class="lg-row"><small id="lgNext"></small><small class="lg-week" id="lgWeek"></small></span>
+        </span>
+        <span class="chev">›</span>
+      </button>
+
+      <section class="notif-ask" id="notifAsk" hidden>
+        <span class="na-art" id="naArt" aria-hidden="true"></span>
+        <span class="na-text"><b id="naTitle"></b><small>See your progress without opening the app.</small></span>
+        <span class="na-btns">
+          <button type="button" class="pill-btn small" id="naAllow">Allow</button>
+          <button type="button" class="ib-x" id="naLater" aria-label="Not now">✕</button>
+        </span>
       </section>
 
       <section class="card vibe-check">
@@ -126,6 +153,11 @@
         <h2 id="vMonthTitle"></h2>
         <button type="button" class="round" id="vNextMonth" aria-label="Next month">›</button>
       </div>
+      <button type="button" class="mag-card" id="leaguesBtn">
+        <span class="mag-ico" aria-hidden="true">🏆</span>
+        <span class="cover-info"><b>Leagues & records</b><small>Your league ladder, best weeks and stats</small></span>
+        <span class="chev">›</span>
+      </button>
       <button type="button" class="mag-card" id="magBtn">
         <span class="mag-ico" aria-hidden="true">📰</span>
         <span class="cover-info"><b>Monthly magazine</b><small>A cover and a summary of your month</small></span>
@@ -242,7 +274,8 @@
     </div>
     <div class="tools">
       <button type="button" id="stickerBtn"><span>⭐</span>Stickers</button>
-      <label class="tool-label"><span>📷</span>Photo<input type="file" id="photoInput" accept="image/*" hidden></label>
+      <label class="tool-label"><span>📷</span>Camera<input type="file" id="photoCam" accept="image/*" capture="environment" hidden></label>
+      <label class="tool-label"><span>🖼️</span>Gallery<input type="file" id="photoInput" accept="image/*" hidden></label>
       <button type="button" id="videoBtn"><span>🎥</span>Video</button>
       <button type="button" id="popBtn"><span>🎉</span>Pop!</button>
     </div>
@@ -288,7 +321,10 @@
           <button type="button" data-v="mascot">🐾 Use a mascot</button>
           <button type="button" data-v="photo">📷 Use my photo</button>
         </div>
-        <label class="file-btn block" id="photoPickRow">📷 Choose photo<input type="file" id="avatarInput" accept="image/*" hidden></label>
+        <div class="row two-btns" id="photoPickRow">
+          <label class="file-btn">📷 Take photo<input type="file" id="avatarCam" accept="image/*" capture="user" hidden></label>
+          <label class="file-btn">🖼️ Gallery<input type="file" id="avatarInput" accept="image/*" hidden></label>
+        </div>
         <h3 class="mini">I’m a</h3>
         <div class="seg two" id="genderSeg" role="radiogroup" aria-label="I’m a">
           <button type="button" data-v="girl">👧 Girl</button>
@@ -314,16 +350,33 @@
 
       <section class="card me-only">
         <h3>🧸 Your buddy</h3>
-        <p class="hint">Ticking tasks gives XP. Your buddy levels up: Baby → Kid → Buddy → Hero → Legend. The mascot you pick also becomes the app icon and the logo.</p>
+        <p class="hint">Earn XP by ticking tasks, writing and logging your vibe. Your buddy grows up through 9 life stages, from Baby to Legend. Your progress belongs to you: switching mascots keeps your level and stage.</p>
+        <button type="button" class="file-btn block" id="journeyBtn">🌱 Life journey</button>
         <div class="mascot-picker" id="mascotPicker"></div>
       </section>
 
       <section class="card me-only">
-        <h3>🔔 Live progress notification</h3>
-        <p class="hint">Shows today’s progress, level and hearts in your notifications, with a ✓ button to tick off your next task. Made by your phone, never sent anywhere.</p>
+        <h3>🔔 Notifications</h3>
+        <h3 class="mini">⏰ Every hour</h3>
+        <p class="hint">A notification pops up every hour with your progress (“3 tasks to go · Lv 4 Buddy”) and a ✓ button for your next task.</p>
+        <div class="row"><button type="button" id="hourlyBtn">⏰ Turn on hourly</button></div>
+        <div class="form-grid" id="hourlyHours">
+          <label>From <select id="hourlyFrom"></select></label>
+          <label>Until <select id="hourlyTo"></select></label>
+        </div>
+        <p class="hint" id="hourlyStatus"></p>
+        <h3 class="mini">📌 Always in your notifications</h3>
+        <p class="hint">Keeps a quiet progress notification that updates as you tick tasks. Made by your phone, never sent anywhere.</p>
         <div class="row"><button type="button" id="notifBtn">🔔 Turn on</button></div>
         <label class="check-row"><input type="checkbox" id="notifNames"> Show task names <small>(they can appear on your lock screen)</small></label>
         <p class="hint" id="notifStatus"></p>
+      </section>
+
+      <section class="card">
+        <h3>📲 Install the app</h3>
+        <p class="hint" id="installState"></p>
+        <div class="row"><button type="button" id="installBtn2">📲 Install Lore</button></div>
+        <p class="hint">Version <b id="appVersion"></b>. If you just updated the app and still see the old version, close the app fully and open it again.</p>
       </section>
 
       <section class="card">
@@ -395,10 +448,46 @@
       <p class="hint">Pick a mascot, or use your own photo and name.</p>
       <div class="mascot-picker small" id="obMascots"></div>
       <div class="profile-row">
-        <label class="file-btn">📷 Use my photo<input type="file" id="obPhoto" accept="image/*" hidden></label>
+        <label class="file-btn">📷 Take photo<input type="file" id="obCam" accept="image/*" capture="user" hidden></label>
+        <label class="file-btn">🖼️ Gallery<input type="file" id="obPhoto" accept="image/*" hidden></label>
+      </div>
+      <div class="profile-row">
         <input type="text" id="obName" maxlength="24" placeholder="Your name (optional)" aria-label="Your name">
       </div>
       <button type="button" class="big-btn" id="obDone">Let’s go →</button>
+    </div>
+  </div>
+
+  <!-- ===== HOW TO INSTALL ===== -->
+  <div class="sheet" id="installSheet" hidden>
+    <div class="page-head">
+      <button type="button" class="round" id="installSheetClose" aria-label="Close">✕</button>
+      <h2>install lore</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="settings-body">
+      <section class="card install-steps" id="stepsIos">
+        <h3>On iPhone / iPad</h3>
+        <p class="hint">This only works in <b>Safari</b> (not Chrome or Instagram’s browser).</p>
+        <ol>
+          <li>Tap the <b>Share</b> button <span class="key">⬆︎</span> at the bottom of Safari.</li>
+          <li>Scroll down and tap <b>Add to Home Screen</b> <span class="key">＋</span>.</li>
+          <li>Make sure the name says <b>Lore</b>, then tap <b>Add</b>.</li>
+        </ol>
+      </section>
+      <section class="card install-steps" id="stepsAndroid">
+        <h3>On Android</h3>
+        <p class="hint">Use <b>Chrome</b>.</p>
+        <ol>
+          <li>Tap the <b>⋮</b> menu at the top right.</li>
+          <li>Tap <b>Install app</b> (or <b>Add to Home screen</b> → <b>Install</b>).</li>
+          <li>Lore appears in your app drawer like a normal app.</li>
+        </ol>
+      </section>
+      <section class="card install-steps">
+        <h3>Had an older version (Dayzy)?</h3>
+        <p class="hint">Delete the old icon from your home screen first, then add Lore again. Your journal and tasks stay safe, they’re saved in the browser, not in the icon.</p>
+      </section>
     </div>
   </div>
 
@@ -422,6 +511,24 @@
     <div class="x-body" id="xSheetBody"></div>
   </div>
 
+  <!-- ===== Evolution (new life stage) ===== -->
+  <div class="evolve" id="evolve" hidden>
+    <div class="evo-art" id="evoArt"></div>
+    <div class="evo-flash" id="evoFlash"></div>
+    <p class="evo-text" id="evoText"></p>
+  </div>
+
+  <!-- ===== League promotion ===== -->
+  <div class="promo" id="promo" hidden>
+    <div class="promo-card">
+      <div class="promo-badge" id="promoBadge"></div>
+      <h2 id="promoTitle"></h2>
+      <div class="promo-art" id="promoArt"></div>
+      <p id="promoText"></p>
+      <button type="button" class="big-btn" id="promoClose">Keep going →</button>
+    </div>
+  </div>
+
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <div class="toast" id="toast" role="status" hidden>
@@ -429,9 +536,12 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="mascots.js?v=4"></script>
-  <script src="vault.js?v=4"></script>
-  <script src="app.js?v=4"></script>
-  <script src="create.js?v=4"></script>
+  <script src="config.js?v=7"></script>
+  <script src="progress.js?v=7"></script>
+  <script src="art.js?v=7"></script>
+  <script src="mascots.js?v=7"></script>
+  <script src="vault.js?v=7"></script>
+  <script src="app.js?v=7"></script>
+  <script src="create.js?v=7"></script>
 </body>
 </html>

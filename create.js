@@ -204,7 +204,6 @@
     function drawTools() {
       tools.replaceChildren(...TOOLS.map(([id, e, label]) => {
         const b = btn('', '', () => {
-          if (id === 'photo') { pickPhoto(); return; }
           panel = id; editingText = null; drawPanel();
         });
         b.append(el('span', '', e), document.createTextNode(label));
@@ -212,23 +211,29 @@
         return b;
       }));
     }
-    function pickPhoto() {
+    // Two ways to add a photo: the camera, or the gallery (Android only shows the camera when asked for it).
+    function pickPhoto(camera) {
       const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*';
+      if (camera) inp.setAttribute('capture', 'environment');
       inp.addEventListener('change', async () => {
         const f = inp.files[0]; if (!f) return;
         try {
-          const blob = await D.shrinkImage(f, 1000);
+          const blob = await D.shrinkImage(f, 1200);
           const id = 'j_' + D.uid();
           await D.media.put(id, blob);
           add({ k: 'img', v: id, w: 45 });
-        } catch (e) { toast('Couldn’t add that photo.'); }
+        } catch (e) { toast(D.photoErrorText(e)); }
       });
       inp.click();
     }
     async function drawPanel() {
       drawTools();
       const parts = [];
-      if (panel === 'stickers') {
+      if (panel === 'photo') {
+        const row = el('div', 'row two-btns');
+        row.append(btn('📷 Take photo', 'pill-btn', () => pickPhoto(true)), btn('🖼️ Gallery', 'pill-btn alt', () => pickPhoto(false)));
+        parts.push(el('p', 'hint', 'Add a photo, then drag, resize and rotate it. Stick tape over the corners!'), row);
+      } else if (panel === 'stickers') {
         D.STICKER_PACKS.forEach(([name, list]) => {
           parts.push(el('p', 'tray-sub', name));
           const g = el('div', 'ed-grid');
@@ -542,7 +547,7 @@
     const photoRow = el('div', 'row');
     const up = el('label', 'pill-btn small', '📷 Cover photo');
     const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
-    inp.addEventListener('change', async () => { const f = inp.files[0]; if (!f) return; mag.customPhoto = await loadImg(await D.shrinkImage(f, 1600)); drawCover(cv1, st, d); });
+    inp.addEventListener('change', async () => { const f = inp.files[0]; if (!f) return; try { mag.customPhoto = await loadImg(await D.shrinkImage(f, 1600)); drawCover(cv1, st, d); } catch (e) { toast(D.photoErrorText(e)); } });
     up.append(inp);
     photoRow.append(up);
     if (st.photos.length > 1) photoRow.append(btn('🔀 Another journal photo', 'pill-btn small alt', () => { mag.customPhoto = null; mag.photoIdx++; drawCover(cv1, st, d); }));
