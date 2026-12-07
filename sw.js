@@ -1,11 +1,11 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '7';
+const VERSION = '8';
 const CACHE = 'lore-v' + VERSION;
 const SETTINGS = 'lore-settings';
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=7', 'app.js?v=7', 'progress.js?v=7', 'art.js?v=7', 'mascots.js?v=7', 'vault.js?v=7', 'create.js?v=7', 'config.js?v=7',
+const FILES = ['./', 'index.html', 'style.css?v=8', 'app.js?v=8', 'progress.js?v=8', 'art.js?v=8', 'mascots.js?v=8', 'vault.js?v=8', 'create.js?v=8', 'config.js?v=8',
   'manifest.json', 'lore-192.png', 'lore-512.png', 'lore-maskable.png', 'lore-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 

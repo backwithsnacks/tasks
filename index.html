@@ -17,7 +17,7 @@
   <meta name="application-name" content="Lore">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -351,8 +351,21 @@
       <section class="card me-only">
         <h3>🧸 Your buddy</h3>
         <p class="hint">Earn XP by ticking tasks, writing and logging your vibe. Your buddy grows up through 9 life stages, from Baby to Legend. Your progress belongs to you: switching mascots keeps your level and stage.</p>
-        <button type="button" class="file-btn block" id="journeyBtn">🌱 Life journey</button>
+        <div class="buddy-btns">
+          <button type="button" class="file-btn" id="journeyBtn">🌱 Life journey</button>
+          <button type="button" class="file-btn reset-btn" id="resetJourneyBtn">↺ Reset journey</button>
+        </div>
+        <p class="hint">Tap a mascot to <b>switch</b> (keeps your level). <b>↺ Reset journey</b> raises a new mascot from Baby. Legends go to the Hall of Fame.</p>
         <div class="mascot-picker" id="mascotPicker"></div>
+        <h3 class="mini">👑 Hall of Fame</h3>
+        <div class="hof" id="hofSettings"></div>
+      </section>
+
+      <!-- Developer tools: only shown to the admin (see isAdmin() in app.js). Never visible to normal users. -->
+      <section class="card" id="devCard" hidden>
+        <h3>🛠 Developer</h3>
+        <p class="hint">Only you can see this. For testing: jumps your buddy straight to Legend (Level 27). Lifetime XP and league are not changed.</p>
+        <div class="row"><button type="button" id="jumpLegendBtn">👑 Jump to Legend</button></div>
       </section>
 
       <section class="card me-only">
@@ -518,6 +531,17 @@
     <p class="evo-text" id="evoText"></p>
   </div>
 
+  <!-- ===== Reset journey: goodbye + hatch ===== -->
+  <div class="farewell" id="farewell" hidden>
+    <div class="fw-stage">
+      <div class="fw-art" id="fwOld"></div>
+      <div class="fw-art" id="fwNew" hidden></div>
+      <span class="fw-wave" id="fwWave" aria-hidden="true">👋</span>
+    </div>
+    <p class="evo-text" id="fwText" aria-live="polite"></p>
+    <p class="hint">Tap to skip</p>
+  </div>
+
   <!-- ===== League promotion ===== -->
   <div class="promo" id="promo" hidden>
     <div class="promo-card">
@@ -536,12 +560,12 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="config.js?v=7"></script>
-  <script src="progress.js?v=7"></script>
-  <script src="art.js?v=7"></script>
-  <script src="mascots.js?v=7"></script>
-  <script src="vault.js?v=7"></script>
-  <script src="app.js?v=7"></script>
-  <script src="create.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="progress.js?v=8"></script>
+  <script src="art.js?v=8"></script>
+  <script src="mascots.js?v=8"></script>
+  <script src="vault.js?v=8"></script>
+  <script src="app.js?v=8"></script>
+  <script src="create.js?v=8"></script>
 </body>
 </html>

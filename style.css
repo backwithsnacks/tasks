@@ -828,3 +828,44 @@ body.app-locked .tabbar { display: none; }
 .jr-stage.locked .jr-art { filter: brightness(0) opacity(.22); }
 .jr-stage.current { border: 2px solid var(--accent); background: var(--accent-soft); }
 .jr-note { font-weight: 700; text-align: center; }
+
+/* ================= v8: Reset journey + Hall of Fame ================= */
+.buddy-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.settings-body .buddy-btns .file-btn { display: block; text-align: center; font-weight: 700; }
+.settings-body .reset-btn { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent); background: var(--accent-soft); }
+.reset-art { width: 132px; height: 132px; margin: 4px auto 0; }
+.reset-art svg { width: 100%; height: 100%; display: block; }
+.reset-msg { font-weight: 700; text-align: center; font-size: 1.02rem; margin: 8px 6px; }
+.reset-warn { text-align: center; color: #e0485a; font-weight: 700; }
+.reset-btns { display: grid; gap: 8px; margin-top: 12px; }
+.reset-btns .pill-btn { justify-content: center; padding: 13px 16px; }
+.reset-cancel { display: block; width: 100%; margin-top: 10px; padding: 11px; }
+.jr-ready { color: var(--accent); }
+/* Hall of Fame shelf */
+.hof-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding: 10px; border-radius: 18px;
+  background: color-mix(in srgb, #ffe27a 12%, var(--bg)); margin-top: 22px; }
+.hof-empty { grid-column: 1 / -1; text-align: center; margin: 6px 0; }
+.hof-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 8px 6px; color: var(--ink); cursor: pointer; }
+.settings-body .hof-item { padding: 8px 6px; border-radius: 16px; background: var(--card); }
+.hof-art { width: 84px; height: 84px; display: block; transform-origin: 50% 90%; }
+.hof-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.hof-badge { display: inline-block; font-size: .72rem; line-height: 1.2; background: linear-gradient(90deg, #ffe27a, #f6c445); color: #5a3d00; border-radius: 99px; padding: 3px 8px; }
+.hof-item small { color: var(--muted); font-size: .7rem; font-weight: 700; }
+.hof-say { position: absolute; top: -6px; left: 50%; transform: translate(-50%, -100%); background: var(--ink); color: var(--card); font-size: .72rem; font-weight: 700; border-radius: 10px; padding: 4px 8px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none; z-index: 2; }
+.hof-item.hop .hof-art { animation: hof-hop .6s ease-out; }
+.hof-item.hop .hof-say { animation: hof-say 2.2s ease forwards; }
+@keyframes hof-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-12px) scale(1.06, .94); } 60% { transform: translateY(0) scale(1.05, .95); } 80% { transform: scale(.98, 1.02); } }
+@keyframes hof-say { 0% { opacity: 0; transform: translate(-50%, -80%); } 12%, 80% { opacity: 1; transform: translate(-50%, -100%); } 100% { opacity: 0; transform: translate(-50%, -100%); } }
+/* Goodbye + hatch */
+.farewell { position: fixed; inset: 0; z-index: 71; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fw-stage { position: relative; width: min(60vw, 240px); height: min(60vw, 240px); }
+.fw-art { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.fw-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.fw-art.wave { animation: fw-sway 1s ease-in-out infinite; }
+.fw-art.rise { animation: fw-rise 1.7s ease-in forwards; }
+.fw-art.hatch { animation: evo-pop .7s cubic-bezier(.2, 1.6, .4, 1); }
+.fw-wave { position: absolute; right: 4%; top: 18%; font-size: 2.4rem; transform-origin: 70% 80%; animation: fw-hand .5s ease-in-out infinite alternate; }
+@keyframes fw-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes fw-hand { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+@keyframes fw-rise { 0% { transform: none; filter: none; opacity: 1; } 100% { transform: translateY(-70%) scale(.6); filter: drop-shadow(0 0 18px #ffe27a) brightness(1.3); opacity: 0; } }

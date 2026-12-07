@@ -86,7 +86,7 @@
   const prefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
   const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5, fertile: false });
   // The pet belongs to the USER, not to a mascot: switching mascots never touches it.
-  const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 2, happy: 70, bonusDay: '', league: 0, streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0 });
+  const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 2, happy: 70, bonusDay: '', league: 0, streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0, generation: 1, journeyStart: dayKey() });
   // Old saves: move the XP to the new, bigger numbers once (same level, same share of the way through it).
   const migratePet = (p) => {
     const old = p && typeof p === 'object' ? p : {};
@@ -95,15 +95,18 @@
     if (old.xpVersion !== 2) pet.lastStage = P.stageIndex(P.levelInfo(pet.xp).lvl);
     return pet;
   };
+  // Hall of Fame: every mascot raised to Legend. Bad or unknown entries from old/edited saves are dropped.
+  const cleanHall = (h) => (Array.isArray(h) ? h : []).filter((e) => e && MASCOTS[e.mascotId] && /^\d{4}-\d{2}-\d{2}$/.test(e.graduatedOn)).slice(0, 500)
+    .map((e) => ({ mascotId: e.mascotId, graduatedOn: e.graduatedOn, daysTaken: Math.max(0, +e.daysTaken || 0), finalLevel: Math.max(27, +e.finalLevel || 27), generation: Math.max(1, +e.generation || 1) }));
   const freshProfile = () => ({ gender: '', name: '', avatar: 'mascot', photo: '' });
   const freshCovers = () => ({ front: { bg: 'leather-navy', items: [{ id: 'ct', k: 'txt', v: 'My Journal', x: 50, y: 30, r: 0, s: 1.4, c: '#f3e3c3', f: 'serif' }] }, back: { bg: 'leather-navy', items: [] } });
   const fresh = () => ({
     v: 1, lastDate: dayKey(), mascot: 'sprout', theme: prefs().theme || 'auto', palette: prefs().palette || 'classic', paperStyle: 'lined', font: 'hand',
     birthday: '', tasks: [], days: {}, customStickers: [], bdayPopped: '', cycle: freshCycle(), cycleOn: false,
-    pet: freshPet(), profile: freshProfile(), notify: false, notifyNames: false, hourly: { on: false, from: 9, to: 21 }, doneLog: {}, xpLog: {}, covers: freshCovers(), junk: [], askedNotify: false
+    pet: freshPet(), profile: freshProfile(), notify: false, notifyNames: false, hourly: { on: false, from: 9, to: 21 }, doneLog: {}, xpLog: {}, covers: freshCovers(), junk: [], askedNotify: false, hallOfFame: []
   });
   // Fills in anything missing from older saves.
-  const upgrade = (s) => ({ ...fresh(), ...s, pet: migratePet(s.pet), xpLog: s.xpLog && typeof s.xpLog === 'object' ? s.xpLog : {}, hourly: { on: false, from: 9, to: 21, ...(s.hourly || {}) }, profile: { ...freshProfile(), ...(s.profile || {}) },
+  const upgrade = (s) => ({ ...fresh(), ...s, pet: migratePet(s.pet), hallOfFame: cleanHall(s.hallOfFame), xpLog: s.xpLog && typeof s.xpLog === 'object' ? s.xpLog : {}, hourly: { on: false, from: 9, to: 21, ...(s.hourly || {}) }, profile: { ...freshProfile(), ...(s.profile || {}) },
     cycle: { ...freshCycle(), ...(s.cycle || {}) }, covers: s.covers && s.covers.front ? s.covers : freshCovers(),
     cycleOn: s.cycleOn !== undefined ? !!s.cycleOn : !!(s.cycle && s.cycle.periods && s.cycle.periods.length) });
 
@@ -692,7 +695,7 @@
       stat(`${state.pet.bestStreak || 0}`, 'longest streak'), stat(fmtXp(best), 'best week'), stat(String(daysActive), 'days active'));
     const sec = (title, ...kids) => { const c = el('section', 'card'); c.append(el('h3', '', title), ...kids); return c; };
     window.Dayzy.openX('leagues & records', sec('🏆 your league ladder', el('p', 'hint', 'Climb by earning XP. It’s just you, beating your own record.'), ladder),
-      sec('📅 my best weeks', weekNote, list), sec('📊 stats', stats));
+      sec('📅 my best weeks', weekNote, list), sec('📊 stats', stats), sec('👑 hall of fame', hallShelf()));
   }
   $('leagueCard').addEventListener('click', openLeaderboard);
   $('leaguesBtn').addEventListener('click', openLeaderboard);
@@ -709,10 +712,129 @@
     });
     const next = P.CONFIG.stages[cur + 1];
     const note = next ? `${fmtXp(P.xpToStart(next.min) - state.pet.xp)} XP until ${buddyName()} becomes a ${next.name}.` : `${buddyName()} is a Legend! Every 3 more levels adds a star ★ and a bigger golden glow.`;
-    window.Dayzy.openX('life journey', el('p', 'hint', `Every mascot grows up the same way. Your progress belongs to you, so switching mascots keeps your stage.`), row, el('p', 'jr-note', note));
+    const ready = next ? null : el('p', 'jr-note jr-ready', 'Ready for a new journey? Tap ↺ Reset journey to raise a new mascot.');
+    window.Dayzy.openX('life journey', el('p', 'hint', `Every mascot grows up the same way. Your progress belongs to you, so switching mascots keeps your stage.`), row, el('p', 'jr-note', note), ready);
     requestAnimationFrame(() => { const c = row.querySelector('.current'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   }
   $('journeyBtn').addEventListener('click', openJourney);
+
+  // ----- Reset journey + Hall of Fame -----
+  // Reset starts a NEW mascot at Baby (Level 1, 0 journey XP). Only state.pet.xp, the level and the life stage reset.
+  // Lifetime XP (totalXp), league, weekly records, streaks, hearts and everything else stay exactly as they are.
+  const LEGEND_LVL = P.CONFIG.stages[P.CONFIG.stages.length - 1].min;
+  const nameOf = (id) => (MASCOTS[id] || MASCOTS.sprout).name;
+  const fmtDate = (k) => parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  function hallShelf() {
+    const list = state.hallOfFame || [];
+    const box = el('div', 'hof-shelf');
+    if (!list.length) { box.append(el('p', 'hint hof-empty', 'No Legends yet. Raise a mascot to Level 27 and it lives here forever 👑')); return box; }
+    [...list].reverse().forEach((e) => {
+      const card = el('button', 'hof-item'); card.type = 'button';
+      const art = el('span', 'hof-art'); art.innerHTML = Art.svg(e.mascotId, 8, { mood: 'happy', stars: stageInfo(e.finalLevel).stars });
+      const say = el('span', 'hof-say');
+      card.append(say, art, el('b', 'hof-badge', `Raised ${nameOf(e.mascotId)} to Legend 👑`),
+        el('small', '', `${fmtDate(e.graduatedOn)} · ${e.daysTaken} day${e.daysTaken === 1 ? '' : 's'} · Lv ${e.finalLevel}${e.generation > 1 ? ` · Gen ${e.generation}` : ''}`));
+      card.setAttribute('aria-label', `${nameOf(e.mascotId)}, Legend. Graduated ${fmtDate(e.graduatedOn)}.`);
+      card.addEventListener('click', () => {
+        const m = MASCOTS[e.mascotId] || MASCOTS.sprout;
+        say.textContent = pick([...(m.tap || []), ...(m.done || [])]);
+        card.classList.remove('hop'); void card.offsetWidth; card.classList.add('hop');
+      });
+      box.append(card);
+    });
+    return box;
+  }
+  function renderHall() { const b = $('hofSettings'); if (b) b.replaceChildren(hallShelf()); }
+
+  function startReset() {
+    const { lvl } = levelInfo(state.pet.xp), st = stageInfo(lvl);
+    const legend = lvl >= LEGEND_LVL;
+    const who = usePhoto() ? 'Your buddy' : buddyName();
+    const art = el('div', 'reset-art'); art.innerHTML = usePhoto() ? '' : mascotSvg(state.mascot, legend ? 'done' : 'happy');
+    const msg = legend
+      ? el('p', 'reset-msg', `${who} is a Legend! 👑 Send ${who} to the Hall of Fame and raise a new mascot from Baby? Your league, lifetime XP and streaks stay.`)
+      : el('p', 'reset-msg', `Start over from Baby? ${who}’s growth (Lv ${lvl} ${st.label}) will be lost. Your league, lifetime XP and streaks stay.`);
+    const go = el('button', legend ? 'pill-btn reset-go' : 'danger-btn reset-go', legend ? `👑 Send ${who} to the Hall of Fame` : 'Start over');
+    go.type = 'button';
+    go.addEventListener('click', () => pickNewBaby(legend));
+    const cancel = el('button', 'ghost reset-cancel', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', () => window.Dayzy.closeX());
+    const btns = el('div', 'reset-btns'); btns.append(go, cancel);
+    window.Dayzy.openX(legend ? 'hall of fame' : 'reset journey', art, msg, legend ? null : el('p', 'hint reset-warn', '⚠️ This can’t be undone.'), btns);
+  }
+  function pickNewBaby(legend) {
+    const grid = el('div', 'mascot-picker');
+    Object.entries(MASCOTS).forEach(([id, m]) => {
+      const b = el('button'); b.type = 'button';
+      const a = el('span', 'emo'); a.innerHTML = Art.svg(id, 0, { mood: 'happy' });
+      b.append(a, el('span', 'nm', m.name));
+      b.addEventListener('click', () => { window.Dayzy.closeX(); doReset(id, legend); });
+      grid.append(b);
+    });
+    const cancel = el('button', 'ghost reset-cancel', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', () => window.Dayzy.closeX());
+    window.Dayzy.openX('pick a new buddy', el('p', 'hint', 'Who do you want to raise next? They start as a Baby at Level 1. The same mascot again is fine too.'), grid, cancel);
+  }
+  function doReset(newId, legend) {
+    const pet = state.pet, today = dayKey();
+    const oldId = state.mascot, oldStage = curStage(), photo = usePhoto();
+    const lvl = levelInfo(pet.xp).lvl;
+    if (legend && lvl >= LEGEND_LVL) {
+      state.hallOfFame = [...(state.hallOfFame || []), { mascotId: oldId, graduatedOn: today, daysTaken: Math.max(0, daysBetween(pet.journeyStart || today, today)), finalLevel: lvl, generation: pet.generation || 1 }];
+    }
+    // Only the journey resets. totalXp, league, streaks, hearts, records: untouched.
+    pet.xp = 0; pet.lastStage = 0;
+    pet.generation = (pet.generation || 1) + 1;
+    pet.journeyStart = today;
+    state.mascot = newId; state.profile.avatar = 'mascot';
+    save(); lastLine = '';
+    farewell(oldId, oldStage, newId, legend && lvl >= LEGEND_LVL, photo);
+    renderToday(); syncIcon(); renderPicker(); renderProfileUI(); renderHall();
+  }
+  // Goodbye + hatch: the old buddy waves (and floats up to the Hall of Fame if it was a Legend), then the baby appears.
+  let fwTimers = [];
+  function farewell(oldId, oldStage, newId, legend, photo) {
+    const box = $('farewell');
+    fwTimers.forEach(clearTimeout); fwTimers = [];
+    const at = (ms, fn) => fwTimers.push(setTimeout(fn, ms));
+    const oldName = photo ? 'Your old buddy' : nameOf(oldId), newName = nameOf(newId);
+    $('fwOld').innerHTML = photo ? '' : Art.svg(oldId, oldStage.i, { mood: 'happy', stars: oldStage.stars });
+    $('fwOld').className = 'fw-art wave'; $('fwOld').hidden = false;
+    $('fwNew').innerHTML = Art.svg(newId, 0, { mood: 'happy' }); $('fwNew').hidden = true; $('fwNew').className = 'fw-art';
+    $('fwWave').hidden = false;
+    $('fwText').textContent = `Bye, ${oldName}! Thanks for everything 💛`;
+    box.hidden = false;
+    const close = () => { fwTimers.forEach(clearTimeout); fwTimers = []; box.hidden = true; };
+    box.onclick = close;
+    if (legend) at(1700, () => { $('fwWave').hidden = true; $('fwOld').className = 'fw-art rise'; $('fwText').textContent = `${oldName} joined the Hall of Fame 👑`; confetti(['👑', '⭐', '✨']); });
+    const hatch = legend ? 3400 : 1900;
+    at(hatch, () => {
+      $('fwWave').hidden = true; $('fwOld').hidden = true;
+      $('fwNew').hidden = false; $('fwNew').className = 'fw-art hatch';
+      $('fwText').textContent = `Welcome, baby ${newName}! 🐣`;
+      confetti(['🐣', '✨', '💛']);
+    });
+    at(hatch + 2600, close);
+  }
+  $('resetJourneyBtn').addEventListener('click', startReset);
+
+  // Developer tools. Visible ONLY to the admin, never to normal users.
+  // Today the app has no sign-in, so nobody's email can be checked yet; until then the tools only show
+  // when the app runs on your own computer (localhost / a local file), which normal users never do.
+  // When Google sign-in is added, it only has to provide window.LoreAuth.isAdmin() (true for the admin email).
+  function isAdmin() {
+    try { if (window.LoreAuth && typeof window.LoreAuth.isAdmin === 'function') return window.LoreAuth.isAdmin() === true; } catch (e) { return false; }
+    return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  }
+  $('jumpLegendBtn').addEventListener('click', () => {
+    if (!isAdmin()) return;
+    const pet = state.pet, target = P.xpToStart(LEGEND_LVL);
+    const from = pet.lastStage || 0;
+    if (pet.xp < target) pet.xp = target; // journey XP only: lifetime XP and league are not touched
+    pet.lastStage = 8;
+    save(); closeSheet();
+    if (from < 8) setTimeout(() => evolve(from, 8), 300); else renderToday();
+  });
 
   // ================= TODAY =================
   let lastMood = '', lastLine = '';
@@ -800,7 +922,8 @@
     box.classList.toggle('wobble', st.i === 1);
     box.classList.toggle('legend', st.i === 8);
     const who = usePhoto() ? (state.profile.name || 'You') : m.name;
-    $('mascotName').textContent = `${who} · Lv ${lvl} ${st.label}`;
+    const gen = state.pet.generation || 1;
+    $('mascotName').textContent = `${who}${gen > 1 ? ` · Gen ${gen}` : ''} · Lv ${lvl} ${st.label}`;
     const hearts = Math.ceil(happy / 20);
     $('petHearts').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts);
     $('petHearts').setAttribute('aria-label', `Happiness ${happy} out of 100`);
@@ -1974,7 +2097,8 @@
     // Settings that hold private stuff only show when the app is unlocked.
     document.querySelectorAll('.me-only').forEach((n) => { n.hidden = !booted; });
     $('settingsLockedNote').hidden = booted;
-    if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); renderHourlyUI(); }
+    if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); renderHourlyUI(); renderHall(); }
+    $('devCard').hidden = !(booted && isAdmin());
     const on = Vault.on;
     $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open the app.'
       : Vault.method === 'passkey' ? 'On. Opens with Face ID, your fingerprint or your phone passcode. Everything is scrambled on this phone.'
@@ -2207,9 +2331,11 @@
           xp: Math.max(0, data.pet.xp), happy: clamp(Number(data.pet.happy) || 70), bonusDay: String(data.pet.bonusDay || ''),
           ...(data.pet.xpVersion === 2 ? { xpVersion: 2, totalXp: Math.max(0, +data.pet.totalXp || 0), league: Math.max(0, Math.min(9, +data.pet.league || 0)),
             streak: Math.max(0, +data.pet.streak || 0), bestStreak: Math.max(0, +data.pet.bestStreak || 0), lastActive: dk(data.pet.lastActive) ? data.pet.lastActive : '',
-            lastStage: Math.max(0, Math.min(8, +data.pet.lastStage || 0)) } : {})
+            lastStage: Math.max(0, Math.min(8, +data.pet.lastStage || 0)), generation: Math.max(1, +data.pet.generation || 1),
+            journeyStart: dk(data.pet.journeyStart) ? data.pet.journeyStart : dayKey() } : {})
         }) : state.pet,
         xpLog: data.xpLog && typeof data.xpLog === 'object' ? Object.fromEntries(Object.entries(data.xpLog).filter(([k, v]) => dk(k) && Number.isFinite(v) && v >= 0)) : state.xpLog,
+        hallOfFame: cleanHall(data.hallOfFame),
         notify: state.notify, notifyNames: state.notifyNames, hourly: state.hourly
       };
       rollover(); save(); lastLine = ''; applyTheme(); applyProfile(); renderToday(); renderPicker(); renderBirthday(); syncIcon();
@@ -2298,7 +2424,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '7';
+  const APP_VERSION = '8';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
