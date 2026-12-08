@@ -4,10 +4,10 @@ window.PATHWAY_CONFIG = {
   // Paste your Firebase web app config here (Firebase console → Project settings → Your apps → SDK setup → Config).
   // While these are empty, the app opens without sign-in (handy while setting up).
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    appId: ''
+    apiKey: 'AIzaSyBIiZxr9vpvMKGoQ3yLzG5E6K8OUDL0J0M',
+    authDomain: 'pathway-6303d.firebaseapp.com',
+    projectId: 'pathway-6303d',
+    appId: '1:274515339747:web:18e47eb3a2cb75d68d58d6'
   },
   // These emails get the developer section and are never locked out.
   // Keep this list the SAME as the one in firestore.rules.
