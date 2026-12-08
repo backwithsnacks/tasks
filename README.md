@@ -27,12 +27,12 @@ Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can sw
 ## Settings
 - **Themes**: light/dark/auto, 9 colour themes, journal paper (lined, dotted, grid, plain) and writing style (handwriting, neat, classic, typewriter).
 - **Hourly notification**: pops up every hour (between the hours you pick) with your progress, level and hearts and a ✓ button for the next task. Needs the free push server in `push-server/` to be exactly hourly (see its README). The server only sends an empty wake-up; the notification is built on the phone.
-- **Always-on progress notification**: a quiet one that updates as you tick tasks. Task names are optional and always hidden while the lock is on.
-- **Lock**: opens with Face ID / fingerprint / phone passcode (or a PIN). Everything is scrambled (AES-256) on the phone while locked.
-- Backup and restore (backups get their own password when the lock is on).
+- **Always-on progress notification**: a quiet one that updates as you tick tasks. Task names are optional.
+- **No app lock any more**: phones that had the old lock on are asked to unlock one last time; their data is then moved back to normal storage (nothing is deleted until that's checked).
+- Backup and restore (old password-protected backups can still be restored).
 
 Long-press the app icon for “Add a daily task” / “Add a to-do” shortcuts.
 
 ## Try it
 With GitHub Pages turned on, open `…/journal/` on your phone, then Add to Home Screen.
-Camera recording, the Face ID lock and notifications need https (GitHub Pages is). On iPhone, notifications only work after adding the app to the Home Screen.
+Camera recording and notifications need https (GitHub Pages is). On iPhone, notifications only work after adding the app to the Home Screen.

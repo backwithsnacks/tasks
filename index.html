@@ -17,7 +17,7 @@
   <meta name="application-name" content="Pathway">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -37,11 +37,12 @@
   <main class="wrap">
     <section class="lock-card" id="meLock" hidden>
       <div class="lock-ico" aria-hidden="true">🔒</div>
-      <h2>Pathway is locked</h2>
+      <h2>The app lock is being removed</h2>
+      <p><b>Unlock one last time to keep your data.</b></p>
       <p class="hint" id="lockHint"></p>
       <button type="button" class="big-btn" id="unlockBtn">Unlock</button>
       <div class="pin-box" id="lockPad" hidden></div>
-      <p class="hint small-print">Your journal, tasks, photos and videos are scrambled on this phone until you unlock.</p>
+      <p class="hint small-print">After this, Pathway won’t ask for Face ID or a PIN any more. Your journal, tasks, period tracker, photos and videos stay on this phone. Nothing is deleted until everything has been safely moved.</p>
     </section>
 
     <div id="meBody">
@@ -307,7 +308,7 @@
       <span class="spacer"></span>
     </div>
     <div class="settings-body">
-      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Pathway to change your profile, themes and backup.</p>
+      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock one last time (on the main screen) to change your profile, themes and backup.</p>
 
       <section class="card me-only">
         <h3>🙂 You</h3>
@@ -390,22 +391,6 @@
         <p class="hint">Version <b id="appVersion"></b>. If you just updated the app and still see the old version, close the app fully and open it again.</p>
       </section>
 
-      <section class="card">
-        <h3>🔒 Lock</h3>
-        <p class="hint" id="lockState"></p>
-        <div class="row">
-          <button type="button" id="lockToggle"></button>
-          <button type="button" id="lockNow">Lock now</button>
-        </div>
-        <label class="lock-timeout" id="lockTimeoutRow">Lock again when the app has been in the background for
-          <select id="lockTimeout">
-            <option value="1">1 minute</option><option value="5">5 minutes</option>
-            <option value="15">15 minutes</option><option value="30">30 minutes</option>
-          </select>
-        </label>
-        <p class="hint">Once you unlock, you can move around the app freely. It locks again when you close the app or after the time above.</p>
-        <p class="hint warn">⚠️ If you lose your Face ID/passcode access <i>and</i> your PIN, locked data can’t be recovered by anyone. Save a backup now and then.</p>
-      </section>
 
       <section class="card me-only">
         <h3>🎂 Your birthday</h3>
@@ -418,7 +403,7 @@
 
       <section class="card me-only">
         <h3>💾 Backup</h3>
-        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods, stickers, covers, junk journal layout and cycle. Photos and videos aren’t in it yet. If the lock is on, the backup file gets its own password.</p>
+        <p class="hint">Everything lives only on this phone. The backup file has your tasks, writing, moods, stickers, covers, junk journal layout and cycle. Photos and videos aren’t in it yet.</p>
         <div class="row">
           <button type="button" id="exportBtn">⬇️ Save backup</button>
           <label class="file-btn">⬆️ Restore<input type="file" id="importInput" accept="application/json,.json" hidden></label>
@@ -502,15 +487,6 @@
     </div>
   </div>
 
-  <!-- ===== NEW PIN ===== -->
-  <div class="sheet" id="pinSheet" hidden>
-    <div class="page-head">
-      <button type="button" class="round" id="pinSheetClose" aria-label="Close">✕</button>
-      <h2>set a PIN</h2>
-      <span class="spacer"></span>
-    </div>
-    <div class="settings-body"><div class="pin-box" id="pinSheetPad"></div></div>
-  </div>
 
   <!-- ===== Shared sheet (covers, junk journal, magazine) ===== -->
   <div class="sheet" id="xSheet" hidden>
@@ -558,12 +534,12 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="config.js?v=11"></script>
-  <script src="progress.js?v=11"></script>
-  <script src="art.js?v=11"></script>
-  <script src="mascots.js?v=11"></script>
-  <script src="vault.js?v=11"></script>
-  <script src="app.js?v=11"></script>
-  <script src="create.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="progress.js?v=12"></script>
+  <script src="art.js?v=12"></script>
+  <script src="mascots.js?v=12"></script>
+  <script src="vault.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+  <script src="create.js?v=12"></script>
 </body>
 </html>

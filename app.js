@@ -2,13 +2,13 @@
   'use strict';
 
   // Text data lives in localStorage; photos, videos and custom stickers in IndexedDB.
-  // When the lock is on (see vault.js) both are stored scrambled.
+  // (Phones that had the old app lock on are unscrambled once at start; see LOCK REMOVAL below.)
   // Nothing in this file talks to the internet.
   // Storage names (moved from the old 'dayzy-…' names by vault.js; falls back to the old name if a move couldn't happen).
   const KEY = window.PathwayKeys.data;
   const ENC_KEY = window.PathwayKeys.enc;
   const PREFS_KEY = window.PathwayKeys.prefs;
-  const Vault = window.Vault;
+  const LockRemoval = window.PathwayLockRemoval; // only for the one-time removal of the old lock
   const MASCOTS = window.MASCOTS;
   const P = window.PathwayProgress;
 
@@ -129,39 +129,15 @@
     return fresh();
   }
 
-  // With the lock on, the real data is only loaded after unlocking. Until then `booted` is false
-  // and save() does nothing, so an empty placeholder can never overwrite the real journal.
-  async function loadAsync() {
-    if (!Vault.on) return load();
-    let s = null;
-    try {
-      const box = JSON.parse(localStorage.getItem(ENC_KEY));
-      if (box) s = JSON.parse(await Vault.decryptText(box));
-    } catch (e) { s = null; }
-    if (s && Array.isArray(s.tasks)) { localStorage.removeItem(KEY); return upgrade(s); }
-    // Lock was switched on but the scrambled copy was never written (app closed mid-way): use the plain copy once.
-    const plain = load();
-    return plain;
-  }
-
+  // Until the data is loaded (or, for old lock users, unscrambled) `booted` is false and save() does
+  // nothing, so an empty placeholder can never overwrite the real journal.
   let state = fresh();
   let booted = false;
-  let saveChain = Promise.resolve();
 
   function save() {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), theme: state.theme, palette: state.palette })); } catch (e) { /* ignore */ }
     if (!booted) return;
     if (!state.cycle) state.cycle = freshCycle();
-    if (Vault.on) {
-      const key = Vault.key;
-      if (!key) return;
-      const json = JSON.stringify(state);
-      saveChain = saveChain
-        .then(() => Vault.encryptText(json, key))
-        .then((box) => { localStorage.setItem(ENC_KEY, JSON.stringify(box)); localStorage.removeItem(KEY); })
-        .catch(() => toast('Couldn’t save. Your phone storage might be full.'));
-      return;
-    }
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { toast('Couldn’t save. Your phone storage might be full.'); }
   }
@@ -240,13 +216,11 @@
     const urls = new Map();
     const get = (id) => getAny(id);
     const raw = (id, v) => run('readwrite', (s) => s.put(v, id));
-    // A record is either a plain Blob, or {enc:1, iv, data, type} when the lock is on.
-    const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc ? Vault.decryptBlob(rec) : null);
+    // A record is a plain Blob. ({enc:1, iv, data, type} records only exist on phones that still
+    // have the old lock on; they're unscrambled by unscrambleAll() during the one-time lock removal.)
+    const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc && LockRemoval.key ? LockRemoval.decryptBlob(rec) : null);
     return {
-      async put(id, blob) {
-        if (Vault.on && !Vault.key) throw Object.assign(new Error('locked'), { code: 'locked' });
-        return raw(id, Vault.on ? await Vault.encryptBlob(blob) : blob);
-      },
+      put: (id, blob) => raw(id, blob),
       del: async (id) => {
         if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
         const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.delete(id)).catch(() => {});
@@ -263,19 +237,33 @@
         return u;
       },
       async clearAll() { this.forget(); const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.clear()).catch(() => {}); await run('readwrite', (s) => s.clear()); },
-      // Forget every unscrambled copy kept in memory (used when the lock closes).
       forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
-      // Scramble (toEnc = true) or unscramble every stored file with the given key.
-      async migrate(toEnc, key) {
+      // Lock removal: unscramble every scrambled photo/video and save it back as a normal file.
+      // Each one is read back and checked (it's a file of the right size) before it counts as done.
+      // A file that fails stays scrambled and untouched, and the count of failures is returned.
+      async unscrambleAll(key) {
         await moveOld(); // finish moving files from the old store first
         const old = await openOld();
         const keys = [...new Set([...(await run('readonly', (s) => s.getAllKeys())), ...(old ? await runOn(old, 'readonly', (s) => s.getAllKeys()) : [])])];
+        let done = 0, failed = 0;
         for (const id of keys) {
+          if (String(id).startsWith('__')) continue; // the app's own temporary records
           const rec = await get(id);
-          if (toEnc && rec instanceof Blob) await raw(id, await Vault.encryptBlob(rec, key));
-          else if (!toEnc && rec && rec.enc) await raw(id, await Vault.decryptBlob(rec, key));
+          if (!rec || !rec.enc) continue;
+          try {
+            const blob = await LockRemoval.decryptBlob(rec, key);
+            await raw(id, blob);
+            const back = await get(id);
+            if (back instanceof Blob && back.size === blob.size) done++;
+            else { failed++; await raw(id, rec).catch(() => {}); }
+          } catch (e) { failed++; }
         }
-      }
+        return { done, failed };
+      },
+      // A temporary safe copy of the saved data, used while removing the lock on a nearly full phone.
+      putTemp: (id, text) => raw(id, new Blob([text], { type: 'application/json' })),
+      async getTemp(id) { const r = await get(id); return r instanceof Blob ? r.text() : null; },
+      delTemp: (id) => run('readwrite', (s) => s.delete(id))
     };
   })();
 
@@ -1107,7 +1095,7 @@
       const m = MASCOTS[state.mascot] || MASCOTS.sprout;
       const lvl = levelInfo(state.pet.xp).lvl, st = stageInfo(lvl);
       const hearts = Math.ceil(state.pet.happy / 20);
-      const names = !!state.notifyNames && !Vault.on;
+      const names = !!state.notifyNames;
       const L = P.leagueInfo(state.pet.totalXp || 0);
       const streak = currentStreak();
       const enabled = !!state.notify && Notification.permission === 'granted';
@@ -1166,8 +1154,7 @@
   }
   function renderNotifUI() {
     const btn = $('notifBtn'), st = $('notifStatus');
-    $('notifNames').checked = !!state.notifyNames && !Vault.on;
-    $('notifNames').disabled = Vault.on;
+    $('notifNames').checked = !!state.notifyNames;
     const platform = isIOSDevice
       ? 'iPhone: works only when Pathway is added to your Home Screen (iOS 16.4+). It shows as a normal notification. Web apps can’t use the lock-screen Live Activity or Dynamic Island.'
       : 'Android: stays in your notification bar while Pathway is installed or open in Chrome, and updates as you go. You can still swipe it away.';
@@ -1176,7 +1163,7 @@
     btn.disabled = false;
     btn.textContent = on ? '🔕 Turn off' : '🔔 Turn on';
     st.textContent = (Notification.permission === 'denied' ? 'Notifications are blocked for this app. Allow them in your phone’s settings. '
-      : on ? 'On. ' : 'Off. ') + platform + (Vault.on ? ' Task names stay hidden while the lock is on.' : '');
+      : on ? 'On. ' : 'Off. ') + platform;
   }
   $('notifBtn').addEventListener('click', async () => {
     if (!canNotify()) return;
@@ -2042,112 +2029,86 @@
     box.replaceChildren(msg, dots, keys); draw();
   }
 
-  // Asks for a new PIN twice. Resolves with the PIN, or null if the sheet is closed.
-  function askNewPin() {
-    return new Promise((resolve) => {
-      let first = null, done = false;
-      const sheet = $('pinSheet');
-      const finish = (v) => { if (done) return; done = true; resolve(v); };
-      sheet.addEventListener('closed', () => finish(null), { once: true });
-      const step = () => pinPad($('pinSheetPad'), async (code) => {
-        if (!first) { first = code; pinPad($('pinSheetPad'), check, 'Type the same PIN again'); return true; }
-        return true;
-      }, 'Choose a 4–6 digit PIN (6 is safer)');
-      const check = async (code) => {
-        if (code !== first) { first = null; step(); return 'They didn’t match. Start again.'; }
-        finish(code); closeSheet(); return true;
-      };
-      step();
-      openSheet(sheet);
-    });
-  }
-
+  // ================= LOCK REMOVAL (one time, only for phones that had the old lock on) =================
+  // Their data is scrambled. They unlock one last time; then everything is unscrambled, saved normally and checked.
+  // Only after the checks pass are the scrambled copy and the lock settings deleted. If anything fails or they
+  // cancel, nothing is deleted and they're asked again next time.
+  const TEMP_ID = '__lock-removal-state';
   function showLocked(locked) {
     $('meLock').hidden = !locked;
     $('meBody').hidden = locked;
     document.body.classList.toggle('app-locked', locked);
     if (!locked) return;
-    const pin = Vault.method === 'pin';
+    const pin = LockRemoval.method === 'pin';
     $('unlockBtn').hidden = pin;
     $('lockPad').hidden = !pin;
-    $('lockHint').textContent = pin ? 'Enter your PIN to open your journal and tasks.' : 'Use Face ID, your fingerprint or your phone passcode.';
-    if (pin) pinPad($('lockPad'), async (code) => { if (!(await Vault.unlockPin(code))) return false; await afterUnlock(); return true; });
+    $('lockHint').textContent = pin ? 'Enter your PIN one last time.' : 'Use Face ID, your fingerprint or your phone passcode one last time.';
+    if (pin) pinPad($('lockPad'), async (code) => {
+      if (!(await LockRemoval.unlockPin(code))) return false;
+      return finishRemoval();
+    }, 'Enter your PIN');
   }
 
   let unlocking = false;
   async function tryUnlock() {
-    if (unlocking || Vault.unlocked) return;
+    if (unlocking) return;
     unlocking = true; $('unlockBtn').disabled = true;
-    const ok = await Vault.unlockPasskey();
+    const ok = await LockRemoval.unlockPasskey();
+    if (ok) await finishRemoval();
+    else toast('Not unlocked. Nothing was changed. Tap Unlock to try again.');
     unlocking = false; $('unlockBtn').disabled = false;
-    if (ok) await afterUnlock(); else toast('Still locked. Tap Unlock to try again.');
   }
   $('unlockBtn').addEventListener('click', tryUnlock);
 
-  async function afterUnlock() {
-    state = await loadAsync();
+  async function finishRemoval() {
+    $('lockHint').textContent = 'Moving your journal, tasks, photos and videos back to normal storage… Please keep the app open.';
+    try {
+      await removeLock();
+    } catch (e) {
+      $('lockHint').textContent = 'Something went wrong, but nothing was deleted. Your data is still safe and locked.';
+      toast('Couldn’t finish. Nothing was deleted. Try again, or try again next time you open the app.');
+      return 'Couldn’t finish. Nothing was deleted. Try again.';
+    }
+    state = load();
     booted = true;
     rollover(); save(); lastLine = '';
     applyTheme(); applyProfile(); syncIcon(); renderToday(); updateCountdown();
     showLocked(false); showSub(currentSub, true);
-    if (!$('settingsSheet').hidden) renderSettings();
     applyFromNotification(); updateNotification();
+    toast('✓ Done! The lock is removed and all your data is here.');
+    return true;
   }
 
-  Vault.onLock(() => {
-    // Save the latest writing while the key still exists, then drop everything from memory.
-    if (!$('pageSheet').hidden) flushText();
-    save();
-    booted = false;
-    while (sheets.length) { const n = sheets.pop(); n.hidden = true; n.dispatchEvent(new Event('closed')); }
-    document.body.classList.remove('locked');
-    state = fresh(); media.forget();
-    ['calGrid', 'pixels', 'pageMedia', 'stickerLayer', 'cycGrid', 'cycHist', 'trayGrid'].forEach((id) => $(id).replaceChildren());
-    $('pageText').value = '';
-    if (window.PathwayCreate) window.PathwayCreate.clear();
-    renderToday(); $('logoAv').textContent = '🔒'; showLocked(true);
-  });
-
-  async function turnLockOn() {
-    let res = null;
-    if (await Vault.passkeyAvailable()) {
-      res = await Vault.setupPasskey();
-      if (!res.ok && res.reason === 'cancelled') { toast('Lock not turned on.'); return; }
-      if (!res.ok) toast('This phone can’t use Face ID for this yet, so let’s set a PIN instead.');
+  async function removeLock() {
+    const key = LockRemoval.key;
+    if (!key) throw new Error('not unlocked');
+    // 1. Unscramble the saved data and check it's a real save.
+    let text;
+    const box = localStorage.getItem(ENC_KEY);
+    if (box) text = await LockRemoval.decryptText(JSON.parse(box), key);
+    else text = localStorage.getItem(KEY) || (await media.getTemp(TEMP_ID)); // lock was turned on mid-way, or an earlier try got this far
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.tasks) || typeof data.days !== 'object') throw new Error('bad data');
+    const clean = JSON.stringify(data);
+    // 2. Save it normally and read it back. If the phone is too full to hold two copies, a checked safe copy
+    //    goes into the photo store first, so the data always exists in at least one checked place.
+    let saved = false;
+    try { localStorage.setItem(KEY, clean); saved = localStorage.getItem(KEY) === clean; } catch (e) { saved = false; }
+    if (!saved) {
+      await media.putTemp(TEMP_ID, clean);
+      if ((await media.getTemp(TEMP_ID)) !== clean) throw new Error('temp copy failed');
+      localStorage.removeItem(ENC_KEY); // safe: a checked copy now exists
+      localStorage.setItem(KEY, clean);
+      if (localStorage.getItem(KEY) !== clean) throw new Error('save failed');
     }
-    if (!res || !res.ok) {
-      const pin = await askNewPin();
-      if (!pin) { toast('Lock not turned on.'); return; }
-      res = await Vault.setupPin(pin);
-    }
-    flushText();
-    // Order matters: save the wrapped key first, then the scrambled copies, then delete the plain copy.
-    Vault.commit(res.cfg, res.key);
-    const box = await Vault.encryptText(JSON.stringify(state), res.key);
-    localStorage.setItem(ENC_KEY, JSON.stringify(box));
-    try { await media.migrate(true, res.key); } catch (e) { /* the rest get scrambled next time */ }
-    localStorage.removeItem(KEY);
-    renderSettings();
-    confetti(['🔒', '✨']);
-    toast('🔒 Locked and scrambled on this phone.');
-  }
-
-  async function turnLockOff() {
-    if (!Vault.unlocked) { toast('Unlock first.'); return; }
-    if (!confirm('Turn off the lock? Your journal, tasks, cycle, photos and videos will be stored unscrambled again.')) return;
-    const key = Vault.key;
-    await saveChain;
-    localStorage.setItem(KEY, JSON.stringify(state));
-    await media.migrate(false, key);
-    Vault.turnOff();
+    // 3. Photos and videos.
+    const r = await media.unscrambleAll(key);
+    if (r.failed) throw new Error(`${r.failed} files failed`);
+    // 4. Everything is unscrambled and checked: now remove the scrambled copy and the lock settings.
     localStorage.removeItem(ENC_KEY);
-    renderSettings();
-    toast('Lock turned off.');
+    await media.delTemp(TEMP_ID).catch(() => {});
+    LockRemoval.finish();
   }
-
-  $('lockToggle').addEventListener('click', () => (Vault.on ? turnLockOff() : turnLockOn()));
-  $('lockNow').addEventListener('click', () => { closeSheet(); setTimeout(() => Vault.lock(), 50); });
-  $('lockTimeout').addEventListener('change', (e) => { Vault.timeout = +e.target.value; });
 
   // ================= SETTINGS =================
   function renderSettings() {
@@ -2156,15 +2117,6 @@
     $('settingsLockedNote').hidden = booted;
     if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); renderHourlyUI(); renderHall(); }
     $('devCard').hidden = !(booted && isAdmin());
-    const on = Vault.on;
-    $('lockState').textContent = !on ? 'Off. Anyone holding your unlocked phone can open the app.'
-      : Vault.method === 'passkey' ? 'On. Opens with Face ID, your fingerprint or your phone passcode. Everything is scrambled on this phone.'
-        : 'On. Opens with your PIN. Everything is scrambled on this phone.';
-    $('lockToggle').textContent = on ? 'Turn lock off' : '🔒 Turn lock on';
-    $('lockToggle').disabled = on && !booted;
-    $('lockNow').hidden = !on || !booted;
-    $('lockTimeoutRow').hidden = !on;
-    $('lockTimeout').value = String(Vault.timeout);
   }
   $('settingsBtn').addEventListener('click', () => { renderSettings(); openSheet($('settingsSheet')); });
   $('settingsClose').addEventListener('click', closeSheet);
@@ -2298,13 +2250,7 @@
   // Backup holds text data only. Media ids are kept but the files themselves aren't included.
   $('exportBtn').addEventListener('click', async () => {
     flushText();
-    let text = JSON.stringify(state, null, 2);
-    if (Vault.on) {
-      // A locked journal never leaves the phone unscrambled: the backup gets its own password.
-      const pw = prompt('Choose a password for this backup file. You’ll need it to restore. (It can be different from your lock.)');
-      if (!pw) return;
-      text = JSON.stringify(await Vault.passwordEncrypt(text, pw));
-    }
+    const text = JSON.stringify(state, null, 2);
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2322,7 +2268,7 @@
       if (data && (data.pathwayEncrypted || data.dayzyEncrypted)) { // older backup files use the old label
         const pw = prompt('This backup has a password. Type it to restore:');
         if (!pw) return;
-        try { data = JSON.parse(await Vault.passwordDecrypt(data, pw)); }
+        try { data = JSON.parse(await LockRemoval.passwordDecrypt(data, pw)); }
         catch (err) { toast('Wrong password for this backup.'); return; }
       }
       if (!data || !Array.isArray(data.tasks)) throw new Error('bad');
@@ -2451,11 +2397,10 @@
     openX(title, ...nodes) { $('xSheetTitle').textContent = title; $('xSheetBody').replaceChildren(...nodes.filter(Boolean)); $('xSheetBody').scrollTop = 0; if ($('xSheet').hidden) openSheet($('xSheet')); },
     closeX() { if (!$('xSheet').hidden) closeSheet(); }
   };
-  $('pinSheetClose').addEventListener('click', closeSheet);
   $('xSheetClose').addEventListener('click', closeSheet);
 
   applyTheme();
-  if (Vault.on) showLocked(true);
+  if (LockRemoval.pending) showLocked(true); // old lock users: unlock once, then the lock is removed
   else {
     state = load(); booted = true; showLocked(false); rollover(); save(); applyTheme(); applyProfile();
     if (!prefs().onboarded) startOnboarding();
@@ -2480,7 +2425,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '11';
+  const APP_VERSION = '12';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
