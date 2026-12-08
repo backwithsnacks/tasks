@@ -1,4 +1,4 @@
-// Lore progression: XP, levels, life stages and personal leagues.
+// Pathway progression: XP, levels, life stages and personal leagues.
 // All the numbers live in CONFIG so they're easy to tweak. Nothing here touches the internet.
 (function (root) {
   'use strict';

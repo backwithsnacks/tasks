@@ -44,15 +44,15 @@ You need [Node.js](https://nodejs.org) installed.
    ```bash
    npx wrangler deploy
    ```
-   It prints a link like `https://lore-push.your-name.workers.dev`. Paste that into `../config.js` (`pushServer`).
+   It prints a link like `https://pathway-push.your-name.workers.dev`. Paste that into `../config.js` (`pushServer`).
 
 8. Upload the updated `journal` folder (with the new `config.js`) to GitHub as usual.
 
-9. On your phone: open Lore → ⚙️ Settings → Notifications → **⏰ Turn on hourly**, and pick the hours.
+9. On your phone: open Pathway → ⚙️ Settings → Notifications → **⏰ Turn on hourly**, and pick the hours.
 
 ## iPhone
-Web notifications on iPhone need iOS 16.4 or newer **and** Lore added to the Home Screen from Safari.
-Open Lore from the Home Screen icon, then turn on hourly.
+Web notifications on iPhone need iOS 16.4 or newer **and** Pathway added to the Home Screen from Safari.
+Open Pathway from the Home Screen icon, then turn on hourly.
 
 ## Turning it off
 Settings → **Turn off hourly**, or tap **Turn off** on the notification itself.

@@ -1,4 +1,4 @@
-# Lore
+# Pathway
 
 **Tick off your tasks, write your story.** A private to-do list and journal for your phone, for everyone. Everything stays on the phone.
 

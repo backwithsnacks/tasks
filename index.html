@@ -7,24 +7,24 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.workers.dev; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f3efe6">
-  <title>Lore</title>
+  <title>Pathway</title>
   <link rel="manifest" href="manifest.json" id="manifestLink">
   <link rel="icon" href="lore-192.png" id="faviconLink">
   <link rel="apple-touch-icon" sizes="180x180" href="lore-180.png" id="appleIconLink">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Lore">
-  <meta name="application-name" content="Lore">
+  <meta name="apple-mobile-web-app-title" content="Pathway">
+  <meta name="application-name" content="Pathway">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header class="top">
     <div class="brand">
       <span class="logo-av" id="logoAv" aria-hidden="true"></span>
       <div class="brand-text">
-        <span class="logo" id="logoName">lore</span>
+        <span class="logo" id="logoName">pathway</span>
         <span class="date" id="today"></span>
       </div>
     </div>
@@ -37,7 +37,7 @@
   <main class="wrap">
     <section class="lock-card" id="meLock" hidden>
       <div class="lock-ico" aria-hidden="true">🔒</div>
-      <h2>Lore is locked</h2>
+      <h2>Pathway is locked</h2>
       <p class="hint" id="lockHint"></p>
       <button type="button" class="big-btn" id="unlockBtn">Unlock</button>
       <div class="pin-box" id="lockPad" hidden></div>
@@ -51,7 +51,7 @@
 
       <section class="install-banner" id="installBanner" hidden>
         <span class="ib-ico" aria-hidden="true">📲</span>
-        <span class="ib-text"><b>Get the Lore app</b><small>Add it to your home screen. Works offline.</small></span>
+        <span class="ib-text"><b>Get the Pathway app</b><small>Add it to your home screen. Works offline.</small></span>
         <button type="button" class="pill-btn small" id="installBtn">Install</button>
         <button type="button" class="ib-x" id="installDismiss" aria-label="Not now">✕</button>
       </section>
@@ -309,7 +309,7 @@
       <span class="spacer"></span>
     </div>
     <div class="settings-body">
-      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Lore to change your profile, themes and backup.</p>
+      <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock Pathway to change your profile, themes and backup.</p>
 
       <section class="card me-only">
         <h3>🙂 You</h3>
@@ -388,7 +388,7 @@
       <section class="card">
         <h3>📲 Install the app</h3>
         <p class="hint" id="installState"></p>
-        <div class="row"><button type="button" id="installBtn2">📲 Install Lore</button></div>
+        <div class="row"><button type="button" id="installBtn2">📲 Install Pathway</button></div>
         <p class="hint">Version <b id="appVersion"></b>. If you just updated the app and still see the old version, close the app fully and open it again.</p>
       </section>
 
@@ -444,7 +444,7 @@
   <div class="onboard" id="onboard" hidden>
     <div class="ob-step" data-step="1">
       <div class="ob-hero" aria-hidden="true">📔</div>
-      <h1>Welcome to <span class="logo">lore</span></h1>
+      <h1>Welcome to <span class="logo">pathway</span></h1>
       <p class="hint">Tick off your tasks, write your story. Everything stays on this phone.</p>
       <h2>First, are you a…</h2>
       <div class="ob-choices">
@@ -475,7 +475,7 @@
   <div class="sheet" id="installSheet" hidden>
     <div class="page-head">
       <button type="button" class="round" id="installSheetClose" aria-label="Close">✕</button>
-      <h2>install lore</h2>
+      <h2>install pathway</h2>
       <span class="spacer"></span>
     </div>
     <div class="settings-body">
@@ -485,7 +485,7 @@
         <ol>
           <li>Tap the <b>Share</b> button <span class="key">⬆︎</span> at the bottom of Safari.</li>
           <li>Scroll down and tap <b>Add to Home Screen</b> <span class="key">＋</span>.</li>
-          <li>Make sure the name says <b>Lore</b>, then tap <b>Add</b>.</li>
+          <li>Make sure the name says <b>Pathway</b>, then tap <b>Add</b>.</li>
         </ol>
       </section>
       <section class="card install-steps" id="stepsAndroid">
@@ -494,12 +494,12 @@
         <ol>
           <li>Tap the <b>⋮</b> menu at the top right.</li>
           <li>Tap <b>Install app</b> (or <b>Add to Home screen</b> → <b>Install</b>).</li>
-          <li>Lore appears in your app drawer like a normal app.</li>
+          <li>Pathway appears in your app drawer like a normal app.</li>
         </ol>
       </section>
       <section class="card install-steps">
         <h3>Had an older version (Dayzy)?</h3>
-        <p class="hint">Delete the old icon from your home screen first, then add Lore again. Your journal and tasks stay safe, they’re saved in the browser, not in the icon.</p>
+        <p class="hint">Delete the old icon from your home screen first, then add Pathway again. Your journal and tasks stay safe, they’re saved in the browser, not in the icon.</p>
       </section>
     </div>
   </div>
@@ -560,12 +560,12 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="config.js?v=8"></script>
-  <script src="progress.js?v=8"></script>
-  <script src="art.js?v=8"></script>
-  <script src="mascots.js?v=8"></script>
-  <script src="vault.js?v=8"></script>
-  <script src="app.js?v=8"></script>
-  <script src="create.js?v=8"></script>
+  <script src="config.js?v=9"></script>
+  <script src="progress.js?v=9"></script>
+  <script src="art.js?v=9"></script>
+  <script src="mascots.js?v=9"></script>
+  <script src="vault.js?v=9"></script>
+  <script src="app.js?v=9"></script>
+  <script src="create.js?v=9"></script>
 </body>
 </html>

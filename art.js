@@ -1,4 +1,4 @@
-// Lore mascots, drawn in code (SVG), so every mascot can grow through 9 life stages.
+// Pathway mascots, drawn in code (SVG), so every mascot can grow through 9 life stages.
 // Style: soft 3D clay. No outlines; every filled shape is shaded by ONE helper, clay(colour),
 // a radial gradient lit from the top-left (highlight → base colour → darker edge).
 //

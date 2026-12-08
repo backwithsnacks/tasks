@@ -72,8 +72,8 @@
     let cred;
     try {
       cred = await navigator.credentials.create({ publicKey: {
-        rp: { name: 'Lore' },
-        user: { id: rand(16), name: 'Lore lock', displayName: 'Lore lock' },
+        rp: { name: 'Pathway' },
+        user: { id: rand(16), name: 'Pathway lock', displayName: 'Pathway lock' },
         challenge: rand(32), timeout: 60000,
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },

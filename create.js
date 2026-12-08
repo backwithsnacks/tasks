@@ -289,7 +289,7 @@
     }
 
     const actions = el('div', 'row ed-actions');
-    actions.append(btn('⬇️ Save image', 'pill-btn', () => exportBoard(board, opts.name || 'lore')));
+    actions.append(btn('⬇️ Save image', 'pill-btn', () => exportBoard(board, opts.name || 'pathway')));
     if (opts.onDelete) actions.append(btn('Delete page', 'ghost', () => { if (confirm('Delete this page?')) { opts.onDelete(); D.closeX(); } }));
     const wrap = el('div', 'board-wrap'); wrap.append(view);
     D.openX(opts.title, opts.extraTop || null, wrap, tools, panelBox, actions);
@@ -442,7 +442,7 @@
     let g = ctx.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 420);
     g = ctx.createLinearGradient(0, H - 560, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = g; ctx.fillRect(0, H - 560, W, 560);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff'; ctx.font = `900 300px ${SERIF}`; ctx.fillText('LORE', W / 2, 280, W - 60);
+    ctx.fillStyle = '#fff'; ctx.font = `900 300px ${SERIF}`; ctx.fillText('PATHWAY', W / 2, 280, W - 60);
     ctx.font = `700 34px ${SANS}`;
     ctx.fillText(`${d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase()}  ·  ISSUE ${String(d.getMonth() + 1).padStart(2, '0')}`, W / 2, 330);
     ctx.textAlign = 'left';
@@ -480,7 +480,7 @@
     ctx.fillStyle = '#fbf8f1'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = acc; ctx.fillRect(0, 0, W, 14);
     ctx.fillStyle = '#1d1d1f'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.font = `700 30px ${SANS}`; ctx.fillStyle = '#777'; ctx.fillText(`LORE · ${d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase()}`, 70, 90);
+    ctx.font = `700 30px ${SANS}`; ctx.fillStyle = '#777'; ctx.fillText(`PATHWAY · ${d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase()}`, 70, 90);
     ctx.fillStyle = '#1d1d1f'; ctx.font = `italic 900 96px ${SERIF}`; ctx.fillText('The month', 70, 200); ctx.fillText('in review', 70, 300);
     ctx.fillStyle = acc; ctx.fillRect(70, 330, 180, 8);
 
@@ -555,7 +555,7 @@
     sum.append(el('h3', '', '📝 summary'), el('p', '', summaryText(st, d)));
     const save = btn('⬇️ Save both pages', 'pill-btn', async () => {
       const b2 = await new Promise((r) => cv2.toBlob(r, 'image/jpeg', 0.92));
-      saveCanvas(cv1, `lore-magazine-${prefixOf(d)}-cover`, b2 ? [new File([b2], `lore-magazine-${prefixOf(d)}-summary.jpg`, { type: 'image/jpeg' })] : []);
+      saveCanvas(cv1, `pathway-magazine-${prefixOf(d)}-cover`, b2 ? [new File([b2], `pathway-magazine-${prefixOf(d)}-summary.jpg`, { type: 'image/jpeg' })] : []);
     });
     D.openX('monthly magazine', seg, sum, el('h3', 'mini', 'cover'), cv1, photoRow, hl, el('h3', 'mini', 'inside: the month in review'), cv2, el('div', 'row ed-actions'));
     $('xSheetBody').lastChild.append(save);

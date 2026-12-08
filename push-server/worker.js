@@ -1,4 +1,4 @@
-// Lore hourly push server (Cloudflare Worker, free plan).
+// Pathway hourly push server (Cloudflare Worker, free plan).
 //
 // What it does: once an hour it sends an EMPTY push ("wake up") to every phone that turned on hourly
 // notifications, but only during the hours that person picked, in their own time zone.
@@ -10,7 +10,7 @@
 // Secrets / settings (see README.md):
 //   VAPID_PUBLIC_KEY   (var)     base64url public key from make-keys.mjs
 //   VAPID_PRIVATE_JWK  (secret)  JSON private key from make-keys.mjs
-//   VAPID_SUBJECT      (var)     a URL for your app, e.g. https://your-name.github.io/lore/journal/
+//   VAPID_SUBJECT      (var)     a URL for your app, e.g. https://your-name.github.io/pathway/journal/
 //   SUBS               (KV)      the KV namespace binding
 
 // Only real browser push services are accepted, so nobody can use this server to send requests elsewhere.
@@ -78,7 +78,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, app: 'lore-push', vapidPublicKey: env.VAPID_PUBLIC_KEY });
+    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, app: 'pathway-push', vapidPublicKey: env.VAPID_PUBLIC_KEY });
     if (req.method !== 'POST') return json({ error: 'not found' }, 404);
     let body;
     try { body = await req.json(); } catch (e) { return json({ error: 'bad json' }, 400); }

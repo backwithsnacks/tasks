@@ -1,11 +1,11 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '8';
+const VERSION = '9';
 const CACHE = 'lore-v' + VERSION;
 const SETTINGS = 'lore-settings';
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=8', 'app.js?v=8', 'progress.js?v=8', 'art.js?v=8', 'mascots.js?v=8', 'vault.js?v=8', 'create.js?v=8', 'config.js?v=8',
+const FILES = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9', 'progress.js?v=9', 'art.js?v=9', 'mascots.js?v=9', 'vault.js?v=9', 'create.js?v=9', 'config.js?v=9',
   'manifest.json', 'lore-192.png', 'lore-512.png', 'lore-maskable.png', 'lore-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 
@@ -45,7 +45,7 @@ async function chosenMascot(request) {
   } catch (e) { return null; }
 }
 
-// Serve the app's manifest with icons that match the chosen mascot (before one is chosen: the Lore icon).
+// Serve the app's manifest with icons that match the chosen mascot (before one is chosen: the Pathway icon).
 // Why this didn't work before: the old helper never finished installing (its file list pointed at icon
 // files that weren't on the site), so it never got to answer the manifest request.
 // Note: Android only picks up a changed icon when it re-checks the app (can take a day or more), and
@@ -84,7 +84,7 @@ async function showProgress(pop = false) {
   const s = await readJSON('snapshot', null);
   if (!s || !(s.enabled || (pop && s.hourly))) {
     // A push always has to show something (phones require it).
-    if (pop) await self.registration.showNotification('Lore: quick check-in ✍️', { body: 'How’s your day going? Tick a task or write a line.', tag: 'progress', icon: 'lore-192.png', badge: 'badge.png' });
+    if (pop) await self.registration.showNotification('Pathway: quick check-in ✍️', { body: 'How’s your day going? Tick a task or write a line.', tag: 'progress', icon: 'lore-192.png', badge: 'badge.png' });
     return;
   }
   const today = todayKey();
