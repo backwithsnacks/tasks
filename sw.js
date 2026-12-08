@@ -1,14 +1,14 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '10';
+const VERSION = '11';
 const CACHE = 'pathway-v' + VERSION;
 const SETTINGS = 'pathway-settings';
 // The app used to be called Lore. These two old names are only used to move and clean up what older versions saved.
 const OLD_SETTINGS = 'lore-settings';
 const OLD_PREFIXES = ['dayzy-', 'folio-', 'lore-'];
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'progress.js?v=10', 'art.js?v=10', 'mascots.js?v=10', 'vault.js?v=10', 'create.js?v=10', 'config.js?v=10',
+const FILES = ['./', 'index.html', 'style.css?v=11', 'app.js?v=11', 'progress.js?v=11', 'art.js?v=11', 'mascots.js?v=11', 'vault.js?v=11', 'create.js?v=11', 'config.js?v=11',
   'manifest.json', 'pathway-192.png', 'pathway-512.png', 'pathway-maskable.png', 'pathway-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 

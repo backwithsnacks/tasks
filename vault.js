@@ -8,10 +8,38 @@
 //        WebAuthn "PRF" feature, which gives back the same secret every time the phone unlocks it, or
 //     b) an app PIN, for phones that can't do (a).
 // - Nothing is sent anywhere. The passkey never leaves the phone's keychain.
+// Saved data used to live under 'dayzy-…' names (the app's first name). This moves it, once, to 'pathway-…' names.
+// Safe order: copy → check the copy → only then remove the old one. If the phone is too full to keep two copies,
+// the value is moved instead, and if even that fails the old one is put back and the app keeps using the old name.
+// window.PathwayKeys tells the rest of the app which name to use.
+(() => {
+  'use strict';
+  const MOVES = { data: ['dayzy-v1', 'pathway-v1'], enc: ['dayzy-v1-enc', 'pathway-v1-enc'], prefs: ['dayzy-prefs', 'pathway-prefs'], lock: ['dayzy-lock', 'pathway-lock'] };
+  const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  function move(from, to) {
+    const v = ls.getItem(from);
+    if (v === null) return;
+    if (ls.getItem(to) !== null) return; // already moved; a leftover old copy is left alone, never overwritten
+    try { ls.setItem(to, v); }
+    catch (e) { // phone storage full: move instead of copy
+      try { ls.removeItem(from); ls.setItem(to, v); }
+      catch (e2) { try { ls.removeItem(to); } catch (e3) { /* ignore */ } try { ls.setItem(from, v); } catch (e4) { /* ignore */ } return; }
+    }
+    if (ls.getItem(to) === v) ls.removeItem(from);
+  }
+  const keys = {};
+  Object.entries(MOVES).forEach(([k, [from, to]]) => {
+    if (ls) { try { move(from, to); } catch (e) { /* ignore */ } }
+    // Use the new name unless the old one still holds data that couldn't be moved.
+    keys[k] = ls && ls.getItem(to) === null && ls.getItem(from) !== null ? from : to;
+  });
+  window.PathwayKeys = keys;
+})();
+
 (() => {
   'use strict';
 
-  const CFG_KEY = 'dayzy-lock';
+  const CFG_KEY = window.PathwayKeys.lock;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
   const b64 = (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
@@ -29,7 +57,7 @@
   // ---------- key helpers ----------
   async function kekFromPrf(prfBytes) {
     const base = await crypto.subtle.importKey('raw', prfBytes, 'HKDF', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('dayzy-lock-v1'), info: enc.encode('wrap data key') },
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('dayzy-lock-v1') /* NEVER change: part of the lock's key recipe; changing it would lock everyone out */, info: enc.encode('wrap data key') },
       base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
   async function kekFromPassword(pw, salt, iter = PIN_ITER) {
@@ -136,7 +164,7 @@
   async function passwordEncrypt(str, pw) {
     const salt = rand(16);
     const box = await encryptText(str, await kekFromPassword(pw, salt));
-    return { dayzyEncrypted: 1, salt: b64(salt), iter: PIN_ITER, ...box };
+    return { pathwayEncrypted: 1, salt: b64(salt), iter: PIN_ITER, ...box };
   }
   async function passwordDecrypt(obj, pw) {
     return decryptText(obj, await kekFromPassword(pw, unb64(obj.salt), obj.iter || PIN_ITER));

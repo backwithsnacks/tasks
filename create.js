@@ -4,7 +4,7 @@
 // Everything is drawn on this phone. Photos go into the same store as journal photos (scrambled when the lock is on).
 (() => {
   'use strict';
-  const D = window.Dayzy;
+  const D = window.PathwayApp;
   const { el, $, toast } = D;
 
   const btn = (label, cls, fn, aria) => { const b = el('button', cls || '', label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); if (fn) b.addEventListener('click', fn); return b; };
@@ -566,5 +566,5 @@
 
   function clear() { $('sub-junk').replaceChildren(); const m = $('coverMini'); if (m) m.replaceChildren(); mag.customPhoto = null; }
 
-  window.DayzyCreate = { renderCoverMini, renderJunk, clear };
+  window.PathwayCreate = { renderCoverMini, renderJunk, clear };
 })();

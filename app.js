@@ -4,9 +4,10 @@
   // Text data lives in localStorage; photos, videos and custom stickers in IndexedDB.
   // When the lock is on (see vault.js) both are stored scrambled.
   // Nothing in this file talks to the internet.
-  const KEY = 'dayzy-v1';
-  const ENC_KEY = 'dayzy-v1-enc';
-  const PREFS_KEY = 'dayzy-prefs';
+  // Storage names (moved from the old 'dayzy-…' names by vault.js; falls back to the old name if a move couldn't happen).
+  const KEY = window.PathwayKeys.data;
+  const ENC_KEY = window.PathwayKeys.enc;
+  const PREFS_KEY = window.PathwayKeys.prefs;
   const Vault = window.Vault;
   const MASCOTS = window.MASCOTS;
   const P = window.PathwayProgress;
@@ -172,16 +173,60 @@
   // ---------- Media store (IndexedDB) ----------
   const media = (() => {
     let dbp;
+    const DB = 'pathway-media', OLD_DB = 'dayzy-media'; // photos and videos used to be saved under the old name
     // Opening can fail (private browsing, storage turned off, phone full). The error is passed on
     // instead of hanging, and the next try opens it again.
     const open = () => dbp || (dbp = new Promise((res, rej) => {
       let r;
-      try { r = indexedDB.open('dayzy-media', 1); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
+      try { r = indexedDB.open(DB, 1); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
       r.onupgradeneeded = () => r.result.createObjectStore('blobs');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(Object.assign(new Error('storage'), { code: 'storage' }));
       r.onblocked = () => rej(Object.assign(new Error('storage'), { code: 'storage' }));
     }).catch((e) => { dbp = null; throw e; }));
+    // The old store, only if it exists (opening a missing one is cancelled, so it is never created).
+    let oldp;
+    const openOld = () => oldp || (oldp = new Promise((res) => {
+      let r;
+      try { r = indexedDB.open(OLD_DB); } catch (e) { res(null); return; }
+      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) { /* ignore */ } };
+      r.onsuccess = () => { const db = r.result; if (db.objectStoreNames.contains('blobs')) res(db); else { db.close(); res(null); } };
+      r.onerror = () => res(null);
+      r.onblocked = () => res(null);
+    }));
+    const runOn = (db, mode, fn) => new Promise((res, rej) => {
+      let t;
+      try { t = db.transaction('blobs', mode); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
+      const req = fn(t.objectStore('blobs'));
+      t.oncomplete = () => res(req && req.result);
+      t.onerror = () => rej(Object.assign(new Error('storage'), { code: 'storage', cause: t.error }));
+      t.onabort = () => rej(Object.assign(new Error('storage'), { code: t.error && t.error.name === 'QuotaExceededError' ? 'full' : 'storage' }));
+    });
+    // Move every file from the old store to the new one, one at a time: copy, then delete the old copy.
+    // If the phone is full a file just stays in the old store, where reads still find it. Runs once per app start.
+    let movep;
+    const moveOld = () => movep || (movep = (async () => {
+      const old = await openOld();
+      if (!old) return;
+      const db = await open();
+      let stuck = false;
+      for (const id of await runOn(old, 'readonly', (s) => s.getAllKeys())) {
+        try {
+          const rec = await runOn(old, 'readonly', (s) => s.get(id));
+          const have = await runOn(db, 'readonly', (s) => s.get(id));
+          if (have === undefined && rec !== undefined) await runOn(db, 'readwrite', (s) => s.put(rec, id));
+          await runOn(old, 'readwrite', (s) => s.delete(id));
+        } catch (e) { stuck = true; break; }
+      }
+      if (!stuck && !(await runOn(old, 'readonly', (s) => s.count()))) { old.close(); oldp = Promise.resolve(null); try { indexedDB.deleteDatabase(OLD_DB); } catch (e) { /* ignore */ } }
+    })().catch(() => {}));
+    setTimeout(() => { moveOld(); }, 1500);
+    const getAny = async (id) => {
+      const rec = await run('readonly', (s) => s.get(id));
+      if (rec !== undefined) return rec;
+      const old = await openOld();
+      return old ? runOn(old, 'readonly', (s) => s.get(id)).catch(() => undefined) : undefined;
+    };
     const run = (mode, fn) => open().then((db) => new Promise((res, rej) => {
       let t;
       try { t = db.transaction('blobs', mode); } catch (e) { rej(Object.assign(new Error('storage'), { code: 'storage' })); return; }
@@ -192,7 +237,7 @@
       t.onabort = () => rej(Object.assign(new Error('storage'), { code: t.error && t.error.name === 'QuotaExceededError' ? 'full' : 'storage' }));
     }));
     const urls = new Map();
-    const get = (id) => run('readonly', (s) => s.get(id));
+    const get = (id) => getAny(id);
     const raw = (id, v) => run('readwrite', (s) => s.put(v, id));
     // A record is either a plain Blob, or {enc:1, iv, data, type} when the lock is on.
     const toBlob = async (rec) => (rec instanceof Blob ? rec : rec && rec.enc ? Vault.decryptBlob(rec) : null);
@@ -201,7 +246,11 @@
         if (Vault.on && !Vault.key) throw Object.assign(new Error('locked'), { code: 'locked' });
         return raw(id, Vault.on ? await Vault.encryptBlob(blob) : blob);
       },
-      del: (id) => { if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); } return run('readwrite', (s) => s.delete(id)); },
+      del: async (id) => {
+        if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
+        const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.delete(id)).catch(() => {});
+        return run('readwrite', (s) => s.delete(id));
+      },
       async blob(id) { try { return await toBlob(await get(id)); } catch (e) { return null; } },
       async url(id) {
         if (urls.has(id)) return urls.get(id);
@@ -212,12 +261,14 @@
         urls.set(id, u);
         return u;
       },
-      async clearAll() { this.forget(); await run('readwrite', (s) => s.clear()); },
+      async clearAll() { this.forget(); const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.clear()).catch(() => {}); await run('readwrite', (s) => s.clear()); },
       // Forget every unscrambled copy kept in memory (used when the lock closes).
       forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
       // Scramble (toEnc = true) or unscramble every stored file with the given key.
       async migrate(toEnc, key) {
-        const keys = await run('readonly', (s) => s.getAllKeys());
+        await moveOld(); // finish moving files from the old store first
+        const old = await openOld();
+        const keys = [...new Set([...(await run('readonly', (s) => s.getAllKeys())), ...(old ? await runOn(old, 'readonly', (s) => s.getAllKeys()) : [])])];
         for (const id of keys) {
           const rec = await get(id);
           if (toEnc && rec instanceof Blob) await raw(id, await Vault.encryptBlob(rec, key));
@@ -398,10 +449,10 @@
     });
     document.querySelectorAll('.sub').forEach((t) => { t.hidden = t.id !== 'sub-' + name; });
     if (!booted) return;
-    if (name === 'journal') { renderCalendar(); if (window.DayzyCreate) window.DayzyCreate.renderCoverMini(); }
+    if (name === 'journal') { renderCalendar(); if (window.PathwayCreate) window.PathwayCreate.renderCoverMini(); }
     if (name === 'vibes') renderVibes();
     if (name === 'cycle') renderCycle();
-    if (name === 'junk' && window.DayzyCreate) window.DayzyCreate.renderJunk();
+    if (name === 'junk' && window.PathwayCreate) window.PathwayCreate.renderJunk();
     if (!keepScroll) scrollTo(0, 0);
   }
 
@@ -694,7 +745,7 @@
     stats.append(stat(fmtXp(total), 'lifetime XP'), stat(`Lv ${lvl}`, stageInfo(lvl).label), stat(`🔥 ${currentStreak()}`, 'current streak'),
       stat(`${state.pet.bestStreak || 0}`, 'longest streak'), stat(fmtXp(best), 'best week'), stat(String(daysActive), 'days active'));
     const sec = (title, ...kids) => { const c = el('section', 'card'); c.append(el('h3', '', title), ...kids); return c; };
-    window.Dayzy.openX('leagues & records', sec('🏆 your league ladder', el('p', 'hint', 'Climb by earning XP. It’s just you, beating your own record.'), ladder),
+    window.PathwayApp.openX('leagues & records', sec('🏆 your league ladder', el('p', 'hint', 'Climb by earning XP. It’s just you, beating your own record.'), ladder),
       sec('📅 my best weeks', weekNote, list), sec('📊 stats', stats), sec('👑 hall of fame', hallShelf()));
   }
   $('leagueCard').addEventListener('click', openLeaderboard);
@@ -713,7 +764,7 @@
     const next = P.CONFIG.stages[cur + 1];
     const note = next ? `${fmtXp(P.xpToStart(next.min) - state.pet.xp)} XP until ${buddyName()} becomes a ${next.name}.` : `${buddyName()} is a Legend! Every 3 more levels adds a star ★ and a bigger golden glow.`;
     const ready = next ? null : el('p', 'jr-note jr-ready', 'Ready for a new journey? Tap ↺ Reset journey to raise a new mascot.');
-    window.Dayzy.openX('life journey', el('p', 'hint', `Every mascot grows up the same way. Your progress belongs to you, so switching mascots keeps your stage.`), row, el('p', 'jr-note', note), ready);
+    window.PathwayApp.openX('life journey', el('p', 'hint', `Every mascot grows up the same way. Your progress belongs to you, so switching mascots keeps your stage.`), row, el('p', 'jr-note', note), ready);
     requestAnimationFrame(() => { const c = row.querySelector('.current'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   }
   $('journeyBtn').addEventListener('click', openJourney);
@@ -758,9 +809,9 @@
     go.type = 'button';
     go.addEventListener('click', () => pickNewBaby(legend));
     const cancel = el('button', 'ghost reset-cancel', 'Cancel'); cancel.type = 'button';
-    cancel.addEventListener('click', () => window.Dayzy.closeX());
+    cancel.addEventListener('click', () => window.PathwayApp.closeX());
     const btns = el('div', 'reset-btns'); btns.append(go, cancel);
-    window.Dayzy.openX(legend ? 'hall of fame' : 'reset journey', art, msg, legend ? null : el('p', 'hint reset-warn', '⚠️ This can’t be undone.'), btns);
+    window.PathwayApp.openX(legend ? 'hall of fame' : 'reset journey', art, msg, legend ? null : el('p', 'hint reset-warn', '⚠️ This can’t be undone.'), btns);
   }
   function pickNewBaby(legend) {
     const grid = el('div', 'mascot-picker');
@@ -768,12 +819,12 @@
       const b = el('button'); b.type = 'button';
       const a = el('span', 'emo'); a.innerHTML = Art.svg(id, 0, { mood: 'happy' });
       b.append(a, el('span', 'nm', m.name));
-      b.addEventListener('click', () => { window.Dayzy.closeX(); doReset(id, legend); });
+      b.addEventListener('click', () => { window.PathwayApp.closeX(); doReset(id, legend); });
       grid.append(b);
     });
     const cancel = el('button', 'ghost reset-cancel', 'Cancel'); cancel.type = 'button';
-    cancel.addEventListener('click', () => window.Dayzy.closeX());
-    window.Dayzy.openX('pick a new buddy', el('p', 'hint', 'Who do you want to raise next? They start as a Baby at Level 1. The same mascot again is fine too.'), grid, cancel);
+    cancel.addEventListener('click', () => window.PathwayApp.closeX());
+    window.PathwayApp.openX('pick a new buddy', el('p', 'hint', 'Who do you want to raise next? They start as a Baby at Level 1. The same mascot again is fine too.'), grid, cancel);
   }
   function doReset(newId, legend) {
     const pet = state.pet, today = dayKey();
@@ -2059,7 +2110,7 @@
     state = fresh(); media.forget();
     ['calGrid', 'pixels', 'pageMedia', 'stickerLayer', 'cycGrid', 'cycHist', 'trayGrid'].forEach((id) => $(id).replaceChildren());
     $('pageText').value = '';
-    if (window.DayzyCreate) window.DayzyCreate.clear();
+    if (window.PathwayCreate) window.PathwayCreate.clear();
     renderToday(); $('logoAv').textContent = '🔒'; showLocked(true);
   });
 
@@ -2274,7 +2325,7 @@
     if (!file) return;
     try {
       let data = JSON.parse(await file.text());
-      if (data && data.dayzyEncrypted) {
+      if (data && (data.pathwayEncrypted || data.dayzyEncrypted)) { // older backup files use the old label
         const pw = prompt('This backup has a password. Type it to restore:');
         if (!pw) return;
         try { data = JSON.parse(await Vault.passwordDecrypt(data, pw)); }
@@ -2370,7 +2421,7 @@
   }
 
   // Little helpers create.js uses (diary covers, junk journal, monthly magazine).
-  window.Dayzy = {
+  window.PathwayApp = {
     MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, addDays, shrinkImage, photoErrorText, uid, pick, STICKER_PACKS, WORD_STICKERS,
     get unlocked() { return booted; },
     get state() { return state; },
@@ -2436,7 +2487,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '10';
+  const APP_VERSION = '11';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
