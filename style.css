@@ -470,15 +470,13 @@ textarea.text-in { resize: vertical; min-height: 80px; }
 .cyc-cal .day { aspect-ratio: 1; animation: none; }
 .cyc-cal .day.period { background: #ff6b8b; color: #fff; border-color: #ff6b8b; }
 .cyc-cal .day.pred { border: 2px dashed #ff6b8b; color: #e5466b; background: color-mix(in srgb, #ff6b8b 10%, var(--card)); }
-.cyc-cal .day.fert { background: color-mix(in srgb, #4fb8e0 22%, var(--card)); border-color: color-mix(in srgb, #4fb8e0 50%, var(--line)); }
-.cyc-cal .day.ovul { background: #4fb8e0; color: #fff; }
 .cyc-cal .day.sel { outline: 3px solid var(--ink); outline-offset: 1px; }
 .cyc-cal .day.today:not(.sel) { outline: 2.5px solid var(--accent-2); outline-offset: 1px; }
 .cyc-cal .day .dots { color: inherit; font-size: .8rem; bottom: 0; }
 .cyc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: .78rem; color: var(--muted); }
 .cyc-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .lg { width: 14px; height: 14px; border-radius: 5px; display: inline-block; }
-.lg.period { background: #ff6b8b; } .lg.pred { border: 2px dashed #ff6b8b; } .lg.fert { background: #4fb8e0; }
+.lg.period { background: #ff6b8b; } .lg.pred { border: 2px dashed #ff6b8b; }
 .cyc-actions { margin-bottom: 4px; }
 .cyc-actions button { border: 1px solid var(--line); background: var(--bg); border-radius: 99px; padding: 9px 14px; font-weight: 700; font-size: .85rem; }
 .cyc-actions button.primary { background: #ff6b8b; border-color: #ff6b8b; color: #fff; }

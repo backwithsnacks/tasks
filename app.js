@@ -85,7 +85,8 @@
 
   // ---------- State ----------
   const prefs = () => { try { return JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch (e) { return {}; } };
-  const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5, fertile: false });
+  // (Old saves may still have a 'fertile' field. Nothing reads it any more.)
+  const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5 });
   // The pet belongs to the USER, not to a mascot: switching mascots never touches it.
   const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 2, happy: 70, bonusDay: '', league: 0, streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0, generation: 1, journeyStart: dayKey() });
   // Old saves: move the XP to the new, bigger numbers once (same level, same share of the way through it).
@@ -1885,10 +1886,6 @@
     for (let i = 1; i <= 4; i++) {
       const start = addDays(st.last.s, st.avgLen * i);
       if (k > st.today && k >= start && k <= addDays(start, st.avgP - 1)) return 'pred';
-      if (cyc().fertile) {
-        const ov = addDays(start, -14);
-        if (k >= addDays(ov, -5) && k <= addDays(ov, 1)) return k === ov ? 'ovul' : 'fert';
-      }
     }
     return '';
   }
@@ -1931,11 +1928,10 @@
       if (lg && (lg.flow || (lg.sx && lg.sx.length))) b.append(el('span', 'dots', '•'));
       if (k === st.today) b.classList.add('today');
       if (k === cycleSel) b.classList.add('sel');
-      b.setAttribute('aria-label', fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }) + (kind === 'period' ? ', period' : kind === 'pred' ? ', predicted period' : kind ? ', fertile window estimate' : ''));
+      b.setAttribute('aria-label', fmt(k, { weekday: 'long', day: 'numeric', month: 'long' }) + (kind === 'period' ? ', period' : kind === 'pred' ? ', predicted period' : ''));
       b.addEventListener('click', () => { cycleSel = k; renderCycle(); });
       return b;
     }));
-    $('cycLegendFert').hidden = !c.fertile;
 
     // Log for the selected day
     const k = cycleSel, inP = periodAt(k, st);
@@ -1981,7 +1977,6 @@
 
     $('cycLen').value = String(c.len);
     $('cycPlen').value = String(c.plen);
-    $('cycFertile').checked = !!c.fertile;
   }
 
   function markStart(k) {
@@ -2017,7 +2012,6 @@
   })();
   $('cycLen').addEventListener('change', (e) => { cyc().len = +e.target.value; save(); renderCycle(); });
   $('cycPlen').addEventListener('change', (e) => { cyc().plen = +e.target.value; save(); renderCycle(); });
-  $('cycFertile').addEventListener('change', (e) => { cyc().fertile = e.target.checked; save(); renderCycle(); });
 
   // ================= ME LOCK =================
   function pinPad(box, onSubmit, label) {
@@ -2361,7 +2355,6 @@
         }
         if (+c.len >= 20 && +c.len <= 44) cycle.len = +c.len;
         if (+c.plen >= 2 && +c.plen <= 10) cycle.plen = +c.plen;
-        cycle.fertile = !!c.fertile;
       }
       // Covers and junk journal pages: keep stickers, words, text and tape (photos aren't in backups).
       const cleanBoard = (b) => {
