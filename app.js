@@ -9,7 +9,7 @@
   const PREFS_KEY = 'dayzy-prefs';
   const Vault = window.Vault;
   const MASCOTS = window.MASCOTS;
-  const P = window.LoreProgress;
+  const P = window.PathwayProgress;
 
   const MOODS = [
     { id: 'slay', e: '🤩', label: 'slay', c: '#ffb703' },
@@ -489,7 +489,7 @@
   }
 
   // ---------- Buddy: mascot or your own photo, with XP, levels, life stages and leagues ----------
-  // All the numbers are in progress.js (LoreProgress.CONFIG).
+  // All the numbers are in progress.js (PathwayProgress.CONFIG).
   const levelInfo = (xp) => P.levelInfo(xp);
   const stageInfo = (lvl) => P.stageInfo(lvl);
   const clamp = (n) => Math.max(0, Math.min(100, n));
@@ -563,7 +563,7 @@
     card.append(s); setTimeout(() => s.remove(), 1300);
   }
   // Shows the buddy (your photo, or the mascot at your current life stage) in a box. Used for the logo and settings.
-  const Art = window.LoreArt;
+  const Art = window.PathwayArt;
   const curStage = () => stageInfo(levelInfo(state.pet.xp).lvl);
   function mascotSvg(id = state.mascot, mood = 'happy', stage) {
     const st = curStage();
@@ -821,9 +821,9 @@
   // Developer tools. Visible ONLY to the admin, never to normal users.
   // Today the app has no sign-in, so nobody's email can be checked yet; until then the tools only show
   // when the app runs on your own computer (localhost / a local file), which normal users never do.
-  // When Google sign-in is added, it only has to provide window.LoreAuth.isAdmin() (true for the admin email).
+  // When Google sign-in is added, it only has to provide window.PathwayAuth.isAdmin() (true for the admin email).
   function isAdmin() {
-    try { if (window.LoreAuth && typeof window.LoreAuth.isAdmin === 'function') return window.LoreAuth.isAdmin() === true; } catch (e) { return false; }
+    try { if (window.PathwayAuth && typeof window.PathwayAuth.isAdmin === 'function') return window.PathwayAuth.isAdmin() === true; } catch (e) { return false; }
     return location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   }
   $('jumpLegendBtn').addEventListener('click', () => {
@@ -1011,7 +1011,19 @@
   // ---------- Live progress notification (from Little Tasks) ----------
   // Shown by the phone itself. The page leaves a small snapshot for the offline helper (sw.js).
   // With the lock on, task names are never put in the snapshot.
-  const NOTE_CACHE = 'lore-settings';
+  const NOTE_CACHE = 'pathway-settings';
+  // One-time move: the app used to be called Lore, and this small store was saved under 'lore-settings'.
+  // Copy anything still there (chosen mascot, notification snapshot, pending ticks) to the new name, then remove the old one.
+  // The offline helper (sw.js) does the same move; whichever runs first does it, the other finds nothing to move.
+  const OLD_NOTE_CACHE = 'lore-settings';
+  (async () => {
+    try {
+      if (!('caches' in window) || !(await caches.has(OLD_NOTE_CACHE))) return;
+      const from = await caches.open(OLD_NOTE_CACHE), to = await caches.open(NOTE_CACHE);
+      for (const req of await from.keys()) { if (!(await to.match(req))) { const r = await from.match(req); if (r) await to.put(req, r); } }
+      await caches.delete(OLD_NOTE_CACHE);
+    } catch (e) { /* not important enough to stop the app */ }
+  })();
   const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator && 'caches' in window;
   let notifyTimer = null;
   function scheduleNotify() { clearTimeout(notifyTimer); notifyTimer = setTimeout(updateNotification, 400); }
@@ -1125,7 +1137,7 @@
   // Phones only let a web app pop a notification while it's closed if a server "wakes" it (a push).
   // Our push server (push-server/) sends an empty push once an hour between the hours you choose.
   // It only knows your phone's push address, your time zone and those hours. Never your tasks.
-  const CFG = window.LORE_CONFIG || {};
+  const CFG = window.PATHWAY_CONFIG || {};
   const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const hasPushServer = () => !!(CFG.pushServer && CFG.vapidPublicKey);
@@ -1202,9 +1214,9 @@
     // Browser tab icon, iPhone home-screen icon and the install manifest follow the chosen mascot
     // (the default Pathway icon until a mascot has been picked during setup).
     const picked = prefs().onboarded ? state.mascot : '';
-    $('faviconLink').href = picked ? `m-${picked}-192.png` : 'lore-192.png';
-    $('appleIconLink').href = picked ? `m-${picked}-180.png` : 'lore-180.png';
-    $('manifestLink').href = `manifest.json?m=${picked || 'lore'}`;
+    $('faviconLink').href = picked ? `m-${picked}-192.png` : 'pathway-192.png';
+    $('appleIconLink').href = picked ? `m-${picked}-180.png` : 'pathway-180.png';
+    $('manifestLink').href = `manifest.json?m=${picked || 'pathway'}`;
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.ready.then((reg) => { if (reg.active) reg.active.postMessage({ type: 'mascot', id: state.mascot }); }).catch(() => {});
   }
@@ -2424,7 +2436,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '9';
+  const APP_VERSION = '10';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;

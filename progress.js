@@ -109,5 +109,5 @@
     return w;
   }
 
-  root.LoreProgress = { CONFIG, xpForLevel, levelInfo, xpToStart, stageIndex, stageInfo, leagueIndex, leagueInfo, streakBonus, migratePet, weekKey, weekTotals };
+  root.PathwayProgress = { CONFIG, xpForLevel, levelInfo, xpToStart, stageIndex, stageInfo, leagueIndex, leagueInfo, streakBonus, migratePet, weekKey, weekTotals };
 })(typeof window !== 'undefined' ? window : globalThis);

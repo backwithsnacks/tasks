@@ -76,7 +76,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
 //  - Eggs, seeds and frogspawn replace the body for babies (and hatch / sprout / become a tadpole as toddlers).
 //  - Moods (happy, sleepy, sad, droopy, all-done glow) are faces and effects drawn on top. Same for every mascot.
 //
-// LoreArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
+// PathwayArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
 (function (root) {
   'use strict';
   const INK = '#2b2730';
@@ -380,7 +380,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
   }
 
   // Default app icon (before a mascot is picked): a little notebook buddy.
-  function loreIcon() {
+  function pathwayIcon() {
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" fill="#2f5d8a"/>`
       + `<g transform="translate(60 64) scale(1.05) translate(-60 -64)">`
       + `<rect x="30" y="24" width="60" height="76" rx="10" ${o('#fbf3e2')}/><rect x="30" y="24" width="14" height="76" rx="7" ${o('#e8a94a')}/>`
@@ -401,7 +401,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" fill="${bg}"/><g transform="translate(60 62) scale(${k}) translate(-60 -64)">${inner}</g></svg>`;
   }
 
-  root.LoreArtOld = { svg, iconSvg, loreIcon, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
+  root.PathwayArtOld = { svg, iconSvg, pathwayIcon, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>// Pathway mascots, drawn in code (SVG), so every mascot can grow through 9 life stages.
@@ -416,7 +416,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
 //  - Eggs, seeds and frogspawn replace the body for babies (and hatch / sprout / become a tadpole as toddlers).
 //  - Moods (happy, sleepy, sad, droopy, all-done glow) are faces and effects drawn on top. Same for every mascot.
 //
-// LoreArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
+// PathwayArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
 (function (root) {
   'use strict';
   const INK = '#2b2730';      // eyes
@@ -765,7 +765,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
   }
 
   // Default app icon (before a mascot is picked): a little notebook buddy, in clay.
-  function loreIcon() {
+  function pathwayIcon() {
     const n = ++uid;
     ctx = { n, ids: new Map(), defs: [] };
     const inner = `<rect x="30" y="24" width="60" height="76" rx="10" ${o('#fbf3e2')}/><rect x="30" y="24" width="14" height="76" rx="7" ${o('#e8a94a')}/>`
@@ -790,7 +790,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" fill="${bg}"/><g transform="translate(60 62) scale(${k}) translate(-60 -64)">${inner}</g></svg>`;
   }
 
-  root.LoreArt = { svg, iconSvg, loreIcon, clay, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
+  root.PathwayArt = { svg, iconSvg, pathwayIcon, clay, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -801,7 +801,7 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
   const MOODS = [['idle', 'Idle'], ['happy', 'Happy'], ['done', 'All done'], ['sad', 'Sad'], ['droopy', 'Droopy'], ['sleepy', 'Sleepy']];
   const S = { mood: 'idle', ver: 'new', mode: 'light', pick: 'penguin' };
   const $ = (id) => document.getElementById(id);
-  const A = () => (S.ver === 'new' ? window.LoreArt : window.LoreArtOld);
+  const A = () => (S.ver === 'new' ? window.PathwayArt : window.PathwayArtOld);
   ORDER.forEach((id) => $('pick').append(new Option(NAMES[id], id)));
   $('pick').value = S.pick;
   const icons = {};
@@ -826,11 +826,11 @@ td svg, .tile svg, .moods svg, .card-demo svg { width: 100%; height: 100%; displ
     h += `<h2 style="margin-top:18px">App icons (home screen and notification)</h2><p class="hint">Exactly what the regenerated PNG files look like: regular, then the round “maskable” crop Android uses.</p><div class="icons" data-icons></div>`;
     p.innerHTML = h;
     const box = p.querySelector('[data-icons]');
-    const list = [['lore', 'Pathway (default)']].concat(ORDER.map((id) => [id, NAMES[id]]));
+    const list = [['pathway', 'Pathway (default)']].concat(ORDER.map((id) => [id, NAMES[id]]));
     list.forEach(async ([id, n]) => {
       const f = document.createElement('figure'); box.append(f);
       const k = S.ver + id;
-      if (!icons[k]) icons[k] = Promise.all([iconUrl(id === 'lore' ? art.loreIcon() : art.iconSvg(id), 192), iconUrl(id === 'lore' ? art.loreIcon() : art.iconSvg(id, { maskable: true }), 192)]);
+      if (!icons[k]) icons[k] = Promise.all([iconUrl(id === 'pathway' ? art.pathwayIcon() : art.iconSvg(id), 192), iconUrl(id === 'pathway' ? art.pathwayIcon() : art.iconSvg(id, { maskable: true }), 192)]);
       const [a, m] = await icons[k];
       f.innerHTML = `<img src="${a}" alt=""><img src="${m}" alt="" style="border-radius:50%;margin-top:6px">${n}`;
     });

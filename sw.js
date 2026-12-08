@@ -1,12 +1,15 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '9';
-const CACHE = 'lore-v' + VERSION;
-const SETTINGS = 'lore-settings';
+const VERSION = '10';
+const CACHE = 'pathway-v' + VERSION;
+const SETTINGS = 'pathway-settings';
+// The app used to be called Lore. These two old names are only used to move and clean up what older versions saved.
+const OLD_SETTINGS = 'lore-settings';
+const OLD_PREFIXES = ['dayzy-', 'folio-', 'lore-'];
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=9', 'app.js?v=9', 'progress.js?v=9', 'art.js?v=9', 'mascots.js?v=9', 'vault.js?v=9', 'create.js?v=9', 'config.js?v=9',
-  'manifest.json', 'lore-192.png', 'lore-512.png', 'lore-maskable.png', 'lore-180.png', 'badge.png'];
+const FILES = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'progress.js?v=10', 'art.js?v=10', 'mascots.js?v=10', 'vault.js?v=10', 'create.js?v=10', 'config.js?v=10',
+  'manifest.json', 'pathway-192.png', 'pathway-512.png', 'pathway-maskable.png', 'pathway-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 
 self.addEventListener('install', (e) => {
@@ -18,11 +21,22 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith('dayzy-') || k.startsWith('folio-') || k.startsWith('lore-')) && k !== CACHE && k !== SETTINGS).map((k) => caches.delete(k))))
+    moveOldSettings()
+      .then(() => caches.keys())
+      .then((keys) => Promise.all(keys.filter((k) => [...OLD_PREFIXES, 'pathway-'].some((p) => k.startsWith(p)) && k !== CACHE && k !== SETTINGS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+// One-time move of the small settings store from its old name (copies only what the new one doesn't have yet).
+async function moveOldSettings() {
+  try {
+    if (!(await caches.has(OLD_SETTINGS))) return;
+    const from = await caches.open(OLD_SETTINGS), to = await caches.open(SETTINGS);
+    for (const req of await from.keys()) { if (!(await to.match(req))) { const r = await from.match(req); if (r) await to.put(req, r); } }
+    await caches.delete(OLD_SETTINGS);
+  } catch (e) { /* ignore */ }
+}
 
 // The page tells us which mascot is chosen. Saved on the phone only.
 self.addEventListener('message', (e) => {
@@ -36,7 +50,7 @@ self.addEventListener('message', (e) => {
 async function chosenMascot(request) {
   // The page also puts the mascot in the manifest link (manifest.json?m=pip), which works on the very first visit too.
   const q = request && new URL(request.url).searchParams.get('m');
-  if (q === 'lore') return null;
+  if (q === 'pathway') return null;
   if (MASCOTS.includes(q)) return q;
   try {
     const r = await (await caches.open(SETTINGS)).match('mascot');
@@ -84,7 +98,7 @@ async function showProgress(pop = false) {
   const s = await readJSON('snapshot', null);
   if (!s || !(s.enabled || (pop && s.hourly))) {
     // A push always has to show something (phones require it).
-    if (pop) await self.registration.showNotification('Pathway: quick check-in ✍️', { body: 'How’s your day going? Tick a task or write a line.', tag: 'progress', icon: 'lore-192.png', badge: 'badge.png' });
+    if (pop) await self.registration.showNotification('Pathway: quick check-in ✍️', { body: 'How’s your day going? Tick a task or write a line.', tag: 'progress', icon: 'pathway-192.png', badge: 'badge.png' });
     return;
   }
   const today = todayKey();

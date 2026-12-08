@@ -332,7 +332,7 @@ main { padding: 12px 14px 60px; }
 //  - Eggs, seeds and frogspawn replace the body for babies (and hatch / sprout / become a tadpole as toddlers).
 //  - Moods (happy, sleepy, sad, droopy, all-done glow) are faces and effects drawn on top. Same for every mascot.
 //
-// LoreArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
+// PathwayArt.svg(mascotId, stageIndex 0-8, { mood, stars }) returns an SVG string. Everything is local.
 (function (root) {
   'use strict';
   const INK = '#2b2730';
@@ -636,7 +636,7 @@ main { padding: 12px 14px 60px; }
   }
 
   // Default app icon (before a mascot is picked): a little notebook buddy.
-  function loreIcon() {
+  function pathwayIcon() {
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" fill="#2f5d8a"/>`
       + `<g transform="translate(60 64) scale(1.05) translate(-60 -64)">`
       + `<rect x="30" y="24" width="60" height="76" rx="10" ${o('#fbf3e2')}/><rect x="30" y="24" width="14" height="76" rx="7" ${o('#e8a94a')}/>`
@@ -657,14 +657,14 @@ main { padding: 12px 14px 60px; }
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" fill="${bg}"/><g transform="translate(60 62) scale(${k}) translate(-60 -64)">${inner}</g></svg>`;
   }
 
-  root.LoreArt = { svg, iconSvg, loreIcon, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
+  root.PathwayArt = { svg, iconSvg, pathwayIcon, ids: Object.keys(ID_MAP), STAGE_COUNT: 9 };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 <script>
 (function () {
   'use strict';
-  const Art = window.LoreArt;
+  const Art = window.PathwayArt;
   const $ = (id) => document.getElementById(id);
 
   const MASCOTS = [
