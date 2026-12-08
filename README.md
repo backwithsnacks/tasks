@@ -2,6 +2,15 @@
 
 **Tick off your tasks, write your story.** A private to-do list and journal for your phone, for everyone. Everything stays on the phone.
 
+## Paid access (Google sign-in)
+- Everyone signs in with Google. Only approved Gmail addresses can open the app; others see a locked screen with the access form.
+- The approved list is online in Firebase Firestore (`allowedEmails/{email}`), protected by `firestore.rules`: people can only check their own email; only the admin can see or change the list.
+- Developer section (admin email only, Settings → Developer → Approved emails): search, add one or paste many, remove. Changes work instantly, no redeploy.
+- "View as normal user" (Settings → Account) hides the developer tools.
+- After one approval the app works offline; access is checked again when online.
+- Settings live in `config.js` (Firebase web config, admin emails, form link). No secret keys: the Firebase web config is public by design.
+- Journals, tasks, photos and the period tracker never leave the phone.
+
 ## First open
 You pick **Girl** or **Boy**, a colour theme, and a buddy (a mascot, or your own photo and name).
 Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can switch it on or off in Settings.

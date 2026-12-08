@@ -2117,7 +2117,75 @@
     $('settingsLockedNote').hidden = booted;
     if (booted) { renderPicker(); renderBirthday(); renderProfileUI(); renderLookUI(); renderNotifUI(); renderHourlyUI(); renderHall(); }
     $('devCard').hidden = !(booted && isAdmin());
+    renderAccount();
   }
+
+  // ----- Account (Google sign-in) and the developer's "who can use the app" list -----
+  const Auth = window.PathwayAuth;
+  function renderAccount() {
+    const on = !!(Auth && Auth.configured && Auth.approved);
+    $('accountCard').hidden = !on;
+    if (!on) return;
+    $('accountEmail').textContent = Auth.email;
+    $('viewAsUserRow').hidden = !Auth.isRealAdmin();
+    $('viewAsUser').checked = Auth.viewAsUser;
+  }
+  if (Auth) Auth.onChange(() => { if (!$('settingsSheet').hidden) renderSettings(); });
+  $('signOutBtn').addEventListener('click', () => { if (confirm('Sign out? Your journal stays on this phone. You’ll need to sign in again to open the app.')) { closeSheet(); Auth.signOut(); } });
+  $('viewAsUser').addEventListener('change', (e) => { Auth.viewAsUser = e.target.checked; renderSettings(); toast(e.target.checked ? 'Viewing as a normal user. Developer tools are hidden.' : 'Developer tools are back.'); });
+
+  async function openAccess() {
+    if (!isAdmin()) return;
+    const search = el('input', 'text-in'); search.type = 'search'; search.placeholder = 'Search emails or notes…';
+    const ta = el('textarea', 'text-in'); ta.rows = 3; ta.placeholder = 'One email, or paste many (one per line, e.g. copied from the form responses sheet)';
+    const note = el('input', 'text-in'); note.placeholder = 'Note (optional), e.g. paid ₹99, 8 Dec'; note.maxLength = 80;
+    const result = el('p', 'hint');
+    const list = el('div', 'access-list');
+    const count = el('p', 'hint');
+    let all = [];
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const rows = all.filter((e) => !q || e.email.includes(q) || (e.note || '').toLowerCase().includes(q));
+      count.textContent = `${all.length} approved${q ? ` · ${rows.length} shown` : ''}`;
+      list.replaceChildren(...rows.map((e) => {
+        const row = el('div', 'access-row');
+        const info = el('span', 'access-info');
+        const when = e.addedOn ? new Date(e.addedOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        info.append(el('b', '', e.email), el('small', '', [when, e.note].filter(Boolean).join(' · ')));
+        const rm = el('button', 'icon-btn', '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + e.email);
+        rm.addEventListener('click', async () => {
+          if (!confirm(`Remove ${e.email}?\nThey’ll be locked out the next time they open the app online.`)) return;
+          try { await Auth.removeEmail(e.email); all = all.filter((x) => x !== e); draw(); toast(`Removed ${e.email}`); }
+          catch (err) { toast('Couldn’t remove it. Check your internet and try again.'); }
+        });
+        row.append(info, rm);
+        return row;
+      }));
+      if (!rows.length) list.append(el('p', 'empty', all.length ? 'No matches.' : 'No approved emails yet.'));
+    };
+    const load = async () => {
+      list.replaceChildren(el('p', 'hint', 'Loading…'));
+      try { all = await Auth.listEmails(); draw(); } catch (e) { list.replaceChildren(el('p', 'hint', 'Couldn’t load the list. Check your internet, then close and open this again.')); }
+    };
+    const add = el('button', 'pill-btn', 'Add'); add.type = 'button';
+    add.addEventListener('click', async () => {
+      const found = Auth.parseEmails(ta.value);
+      if (!found.length) { result.textContent = 'No email addresses found in what you typed.'; return; }
+      add.disabled = true; result.textContent = 'Adding…';
+      try {
+        const r = await Auth.addEmails(ta.value, note.value.trim());
+        result.textContent = `${r.added} added, ${r.existed} already existed.`;
+        ta.value = '';
+        await load();
+      } catch (e) { result.textContent = 'Couldn’t add them. Check your internet and try again.'; }
+      add.disabled = false;
+    });
+    search.addEventListener('input', draw);
+    const sec = (title, ...kids) => { const c = el('section', 'card'); c.append(el('h3', '', title), ...kids); return c; };
+    window.PathwayApp.openX('approved emails', sec('➕ add access', ta, note, add, result), sec('👥 approved', search, count, list));
+    load();
+  }
+  $('accessBtn').addEventListener('click', openAccess);
   $('settingsBtn').addEventListener('click', () => { renderSettings(); openSheet($('settingsSheet')); });
   $('settingsClose').addEventListener('click', closeSheet);
 
@@ -2425,7 +2493,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '12';
+  const APP_VERSION = '13';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;

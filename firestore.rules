@@ -1,0 +1,23 @@
+rules_version = '2';
+// Security rules for the approved-emails list. Publish these in Firebase console → Firestore → Rules.
+// - A signed-in person can read ONLY their own email's entry (to find out if they have access).
+// - ONLY the admin email(s) can list, add, edit or remove entries.
+// - Nothing else in the database can be read or written.
+// Keep the admin list the SAME as adminEmails in config.js.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email.lower() in ['priyalmuchhal.game@gmail.com'];
+    }
+    match /allowedEmails/{email} {
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email.lower() == email);
+      allow list, create, update, delete: if isAdmin();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

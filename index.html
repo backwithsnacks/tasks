@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Privacy lock: the page only loads its own files. Photos and videos stay on the phone. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.workers.dev; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self' https://apis.google.com; connect-src 'self' https://*.workers.dev https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com; form-action 'none'; base-uri 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f3efe6">
   <title>Pathway</title>
@@ -17,9 +17,43 @@
   <meta name="application-name" content="Pathway">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
+  <!-- ===== Sign in / access (auth.js). Covers the whole app until access is confirmed. ===== -->
+  <div class="gate" id="gate">
+    <div class="gate-card">
+      <div class="gate-logo"><img src="pathway-192.png" alt="" width="72" height="72"></div>
+      <div id="gateLoading">
+        <h1>Pathway</h1>
+        <p class="hint" id="gateMsg">Starting…</p>
+        <div class="gate-spin" aria-hidden="true"></div>
+      </div>
+      <div id="gateSignin" hidden>
+        <h1>Welcome to Pathway</h1>
+        <p class="hint">Sign in with the Google account you used to get access.</p>
+        <button type="button" class="gate-google" id="gateSigninBtn"><span class="g-logo" aria-hidden="true">G</span> Sign in with Google</button>
+        <p class="hint gate-err" id="gateSigninMsg"></p>
+        <p class="hint small-print">Don’t have access yet? <a class="gate-form" target="_blank" rel="noopener noreferrer">Fill in this form</a>.</p>
+      </div>
+      <div id="gateDenied" hidden>
+        <h1>No access yet</h1>
+        <p>This account (<b id="gateEmail"></b>) doesn’t have access yet.</p>
+        <p class="hint">Fill in this form to get access. Once you’re approved, tap “Check again”.</p>
+        <a class="big-btn gate-form gate-link" target="_blank" rel="noopener noreferrer">📝 Open the form</a>
+        <div class="row gate-row">
+          <button type="button" id="gateRetryBtn">🔄 Check again</button>
+          <button type="button" id="gateOtherBtn">Sign in with a different account</button>
+        </div>
+      </div>
+      <div id="gateOffline" hidden>
+        <h1>You’re offline</h1>
+        <p class="hint">Connect to the internet once to sign in. After that, Pathway works offline too.</p>
+        <button type="button" class="big-btn" id="gateOfflineBtn">Try again</button>
+      </div>
+    </div>
+  </div>
+
   <header class="top">
     <div class="brand">
       <span class="logo-av" id="logoAv" aria-hidden="true"></span>
@@ -308,6 +342,13 @@
       <span class="spacer"></span>
     </div>
     <div class="settings-body">
+      <section class="card" id="accountCard" hidden>
+        <h3>👤 Account</h3>
+        <p class="hint">Signed in as <b id="accountEmail"></b></p>
+        <div class="row"><button type="button" id="signOutBtn">Sign out</button></div>
+        <label class="check-row" id="viewAsUserRow" hidden><input type="checkbox" id="viewAsUser"> Developer: view as a normal user (hides all developer tools)</label>
+      </section>
+
       <p class="card hint" id="settingsLockedNote" hidden>🔒 Unlock one last time (on the main screen) to change your profile, themes and backup.</p>
 
       <section class="card me-only">
@@ -365,6 +406,9 @@
         <h3>🛠 Developer</h3>
         <p class="hint">Only you can see this. For testing: jumps your buddy straight to Legend (Level 27). Lifetime XP and league are not changed.</p>
         <div class="row"><button type="button" id="jumpLegendBtn">👑 Jump to Legend</button></div>
+        <h3 class="mini">Who can use the app</h3>
+        <p class="hint">Add or remove approved Gmail addresses. Changes work straight away, no update needed.</p>
+        <div class="row"><button type="button" id="accessBtn">👥 Approved emails</button></div>
       </section>
 
       <section class="card me-only">
@@ -534,12 +578,15 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="config.js?v=12"></script>
-  <script src="progress.js?v=12"></script>
-  <script src="art.js?v=12"></script>
-  <script src="mascots.js?v=12"></script>
-  <script src="vault.js?v=12"></script>
-  <script src="app.js?v=12"></script>
-  <script src="create.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="firebase-app-compat.js?v=13"></script>
+  <script src="firebase-auth-compat.js?v=13"></script>
+  <script src="auth.js?v=13"></script>
+  <script src="progress.js?v=13"></script>
+  <script src="art.js?v=13"></script>
+  <script src="mascots.js?v=13"></script>
+  <script src="vault.js?v=13"></script>
+  <script src="app.js?v=13"></script>
+  <script src="create.js?v=13"></script>
 </body>
 </html>
