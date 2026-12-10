@@ -238,6 +238,17 @@
       },
       async clearAll() { this.forget(); const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.clear()).catch(() => {}); await run('readwrite', (s) => s.clear()); },
       forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
+      // Every saved photo/video as { id, blob } (for moving to the new link and full backups).
+      async allFiles() {
+        await moveOld();
+        const out = [];
+        for (const id of await run('readonly', (s) => s.getAllKeys())) {
+          if (String(id).startsWith('__')) continue;
+          const rec = await get(id);
+          if (rec instanceof Blob) out.push({ id, blob: rec });
+        }
+        return out;
+      },
       // Lock removal: unscramble every scrambled photo/video and save it back as a normal file.
       // Each one is read back and checked (it's a file of the right size) before it counts as done.
       // A file that fails stays scrambled and untouched, and the count of failures is returned.
@@ -919,6 +930,7 @@
     renderMascot();
     renderLive();
     if (typeof renderNotifAsk === 'function') renderNotifAsk();
+    try { renderMoveCard(); } catch (e) { /* not ready yet during start-up */ }
   }
 
   // Live tracker line at the top of Today: progress, next task and time until reset.
@@ -2333,6 +2345,7 @@
     if (!file) return;
     try {
       let data = JSON.parse(await file.text());
+      if (data && data.pathwayFull) { await restoreFull(data); return; }
       if (data && (data.pathwayEncrypted || data.dayzyEncrypted)) { // older backup files use the old label
         const pw = prompt('This backup has a password. Type it to restore:');
         if (!pw) return;
@@ -2428,6 +2441,86 @@
   }
 
   // Little helpers create.js uses (diary covers, junk journal, monthly magazine).
+  // ================= MOVING TO THE NEW LINK =================
+  // Pathway now lives at NEW_HOME. On the old link, a card offers to copy everything (journal, tasks, period
+  // tracker, photos, videos) to the new link in one tap (received by move.js there), or to download it all.
+  const NEW_HOME = 'https://pathway-6303d.web.app';
+  const onOldLink = location.hostname === 'backwithsnacks.github.io';
+  function renderMoveCard() {
+    const show = onOldLink && booted;
+    $('moveCard').hidden = !show;
+    if (!show) return;
+    const moved = !!prefs().movedAt;
+    $('moveTitle').textContent = moved ? '✓ Your data is on the new link' : '📦 Pathway has a new home';
+    $('moveText').textContent = moved ? 'Use the new link from now on and add it to your Home Screen. This old link will stop working soon.'
+      : 'Move your journal, tasks, period tracker, photos and videos to the new link in one tap. Nothing is deleted here.';
+    $('moveBtn').textContent = moved ? 'Move again' : '📦 Move my data now';
+  }
+  const dataUrlToBlob = (u) => {
+    const [head, b64] = u.split(',');
+    const bin = atob(b64); const a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Blob([a], { type: (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream' });
+  };
+  const fileToDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  async function moveNow() {
+    flushText(); save();
+    const files = await media.allFiles().catch(() => []);
+    const payload = { kind: 'pathway-move', v: 1, data: localStorage.getItem(KEY), prefs: localStorage.getItem(PREFS_KEY), media: files };
+    const w = window.open(`${NEW_HOME}/?receive=1`, '_blank');
+    if (!w) { toast('Your browser blocked the new tab. Allow pop-ups, or use “Download everything” instead.'); return; }
+    toast('Opening the new link… keep both tabs open.');
+    let sent = false;
+    const done = setTimeout(() => { window.removeEventListener('message', onMsg); if (!sent) toast('The new link didn’t answer. Try again, or use “Download everything”.'); }, 90000);
+    function onMsg(e) {
+      if (e.origin !== NEW_HOME || !e.data) return;
+      if (e.data.type === 'pathway-ready' && !sent) { sent = true; w.postMessage(payload, NEW_HOME); }
+      if (e.data.type === 'pathway-done') {
+        clearTimeout(done); window.removeEventListener('message', onMsg);
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), movedAt: Date.now() })); } catch (err) { /* ignore */ }
+        renderMoveCard(); confetti(['📦', '✨']); toast(`✓ Moved! ${e.data.files || 0} photos/videos included. Use the new link from now on.`);
+      }
+      if (e.data.type === 'pathway-failed' || e.data.type === 'pathway-cancelled') {
+        clearTimeout(done); window.removeEventListener('message', onMsg);
+        toast(e.data.type === 'pathway-failed' ? 'Moving didn’t work. Nothing was changed. Try “Download everything” instead.' : 'Moving was cancelled. Nothing was changed.');
+      }
+    }
+    window.addEventListener('message', onMsg);
+  }
+  // A full backup file with photos and videos inside (for moving by hand, or keeping a copy).
+  async function downloadEverything() {
+    flushText(); save();
+    toast('Preparing your file… this can take a moment with videos.');
+    try {
+      const files = await media.allFiles();
+      const out = { pathwayFull: 1, v: 1, at: new Date().toISOString(), state, prefs: prefs(), media: [] };
+      for (const f of files) out.media.push({ id: f.id, data: await fileToDataUrl(f.blob) });
+      const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `pathway-everything-${dayKey()}.json`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Saved, with ${files.length} photos/videos. Open the new link → Settings → Restore, and pick this file.`);
+    } catch (e) { toast('Couldn’t make the file. Your phone may be low on space.'); }
+  }
+  async function restoreFull(data) {
+    const s = data.state;
+    if (!s || !Array.isArray(s.tasks) || typeof s.days !== 'object') throw new Error('bad');
+    const n = Object.keys(s.days).length;
+    if (!confirm(`Replace everything with this file? (${s.tasks.length} tasks, ${n} journal days, ${(data.media || []).length} photos/videos)`)) return;
+    for (const m of data.media || []) {
+      if (!m || typeof m.id !== 'string' || typeof m.data !== 'string' || !m.data.startsWith('data:')) continue;
+      await media.put(m.id, dataUrlToBlob(m.data));
+    }
+    state = upgrade(s);
+    if (data.prefs && typeof data.prefs === 'object') { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...data.prefs, onboarded: true })); } catch (e) { /* ignore */ } }
+    rollover(); save(); lastLine = ''; media.forget(); applyTheme(); applyProfile(); renderToday(); renderPicker(); renderBirthday(); syncIcon();
+    toast('Everything restored ✓');
+  }
+  $('moveBtn').addEventListener('click', moveNow);
+  $('moveDownloadBtn').addEventListener('click', downloadEverything);
+  $('everythingBtn').addEventListener('click', downloadEverything);
+
   window.PathwayApp = {
     MOODS, moodOf, el, $, toast, confetti, openSheet, closeSheet, dayKey, parseKey, addDays, shrinkImage, photoErrorText, uid, pick, STICKER_PACKS, WORD_STICKERS,
     get unlocked() { return booted; },
@@ -2468,7 +2561,8 @@
   $('xSheetClose').addEventListener('click', closeSheet);
 
   applyTheme();
-  if (LockRemoval.pending) showLocked(true); // old lock users: unlock once, then the lock is removed
+  if (window.PathwayMoving) { /* move.js is receiving data from the old link: don't start the app */ }
+  else if (LockRemoval.pending) showLocked(true); // old lock users: unlock once, then the lock is removed
   else {
     state = load(); booted = true; showLocked(false); rollover(); save(); applyTheme(); applyProfile();
     if (!prefs().onboarded) startOnboarding();
@@ -2493,7 +2587,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '16';
+  const APP_VERSION = '17';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;

@@ -21,6 +21,11 @@
   const CACHE_KEY = 'pathway-access';     // "this Google account was approved" (for offline use)
   const VIEW_KEY = 'pathway-view-as-user'; // developer switch: hide developer tools
   const configured = !!(FB.apiKey && FB.authDomain && FB.projectId);
+  // On Firebase Hosting the sign-in pages can run on the app's own address. Then a full-page redirect works
+  // in installed apps too (iPhone included). Turned on with useOwnAuthDomain once Google allows that address.
+  const ownDomain = !!CFG.useOwnAuthDomain && /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+  if (configured && ownDomain) FB.authDomain = location.hostname;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const $ = (id) => document.getElementById(id);
   const listeners = [];
   let auth = null, user = null, approved = false, lastCheck = 0;
@@ -107,7 +112,8 @@
     try {
       // Always use a pop-up. A full-page redirect comes back signed OUT on phones when the app isn't hosted
       // on Firebase, because phone browsers block the storage Firebase needs on the way back.
-      await auth.signInWithPopup(provider);
+      if (ownDomain && standalone()) await auth.signInWithRedirect(provider); // installed app on the app's own address
+      else await auth.signInWithPopup(provider);
     } catch (e) {
       const code = e && e.code;
       show('gateSignin');
