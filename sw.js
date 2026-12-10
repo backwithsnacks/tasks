@@ -1,14 +1,14 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '14';
+const VERSION = '15';
 const CACHE = 'pathway-v' + VERSION;
 const SETTINGS = 'pathway-settings';
 // The app used to be called Lore. These two old names are only used to move and clean up what older versions saved.
 const OLD_SETTINGS = 'lore-settings';
 const OLD_PREFIXES = ['dayzy-', 'folio-', 'lore-'];
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=14', 'app.js?v=14', 'progress.js?v=14', 'art.js?v=14', 'mascots.js?v=14', 'vault.js?v=14', 'create.js?v=14', 'config.js?v=14', 'auth.js?v=14', 'firebase-app-compat.js?v=14', 'firebase-auth-compat.js?v=14',
+const FILES = ['./', 'index.html', 'style.css?v=15', 'app.js?v=15', 'progress.js?v=15', 'art.js?v=15', 'mascots.js?v=15', 'vault.js?v=15', 'create.js?v=15', 'config.js?v=15', 'auth.js?v=15', 'firebase-app-compat.js?v=15', 'firebase-auth-compat.js?v=15',
   'manifest.json', 'pathway-192.png', 'pathway-512.png', 'pathway-maskable.png', 'pathway-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 

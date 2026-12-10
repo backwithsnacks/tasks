@@ -97,23 +97,22 @@
   }
 
   // ---------- sign in / out ----------
-  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   async function signIn() {
     if (!navigator.onLine) { show('gateOffline'); return; }
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     show('gateLoading', 'Opening Google sign-in…');
     try {
-      // Installed apps (especially on iPhone) handle a full-page redirect better than a pop-up window.
-      if (standalone()) await auth.signInWithRedirect(provider);
-      else await auth.signInWithPopup(provider);
+      // Always use a pop-up. A full-page redirect comes back signed OUT on phones when the app isn't hosted
+      // on Firebase, because phone browsers block the storage Firebase needs on the way back.
+      await auth.signInWithPopup(provider);
     } catch (e) {
       const code = e && e.code;
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        try { await auth.signInWithRedirect(provider); return; } catch (e2) { /* fall through */ }
-      }
       show('gateSignin');
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') $('gateSigninMsg').textContent = signInError(code);
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      $('gateSigninMsg').textContent = code === 'auth/popup-blocked'
+        ? 'Your browser blocked the Google sign-in window. Allow pop-ups for this site, then tap Sign in again.'
+        : signInError(code);
     }
   }
   function signInError(code) {
