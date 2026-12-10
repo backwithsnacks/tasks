@@ -50,7 +50,9 @@
     const r = await fetch(docsUrl() + path, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
     return r;
   }
-  const docName = (email) => `projects/${FB.projectId}/databases/(default)/documents/allowedEmails/${encodeURIComponent(email)}`;
+  // The document's name is the plain email (e.g. allowedEmails/name@gmail.com). In a resource name nothing is
+  // decoded, so it must NOT be URL-encoded here (an earlier version saved 'name%40gmail.com' by mistake).
+  const docName = (email) => `projects/${FB.projectId}/databases/(default)/documents/allowedEmails/${email}`;
   const fields = (email, note) => ({ email: { stringValue: email }, addedOn: { timestampValue: new Date().toISOString() }, note: { stringValue: note || '' } });
 
   // Is this person on the approved list? 'yes' | 'no' | 'offline'
@@ -129,18 +131,33 @@
   // ---------- developer: manage the approved list ----------
   async function listEmails() {
     if (!isRealAdmin()) throw new Error('not admin');
-    const out = []; let token = '';
+    const out = []; const broken = []; let token = '';
     do {
       const r = await api(`/allowedEmails?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
       if (!r.ok) throw new Error(`list failed (${r.status})`);
       const j = await r.json();
       (j.documents || []).forEach((d) => {
         const f = d.fields || {};
-        out.push({ email: f.email ? f.email.stringValue : decodeURIComponent(d.name.split('/').pop()), addedOn: f.addedOn ? f.addedOn.timestampValue : d.createTime, note: f.note ? f.note.stringValue : '' });
+        const id = d.name.split('/allowedEmails/')[1];
+        const email = lower(f.email ? f.email.stringValue : decodeURIComponent(id));
+        if (id !== email) broken.push({ name: d.name, email, fields: f }); // saved under a wrong name
+        out.push({ email, addedOn: f.addedOn ? f.addedOn.timestampValue : d.createTime, note: f.note ? f.note.stringValue : '' });
       });
       token = j.nextPageToken || '';
     } while (token);
-    return out.sort((a, b) => (a.addedOn < b.addedOn ? 1 : -1));
+    if (broken.length) await repair(broken);
+    const seen = new Set();
+    return out.filter((e) => !seen.has(e.email) && seen.add(e.email)).sort((a, b) => (a.addedOn < b.addedOn ? 1 : -1));
+  }
+  // Moves entries saved under a wrong name (e.g. 'name%40gmail.com') to the right name, keeping date and note.
+  async function repair(broken) {
+    for (let i = 0; i < broken.length; i += 200) {
+      const writes = broken.slice(i, i + 200).flatMap((b) => [
+        { update: { name: docName(b.email), fields: { ...b.fields, email: { stringValue: b.email } } } },
+        { delete: b.name }
+      ]);
+      await api(':commit', { method: 'POST', body: JSON.stringify({ writes }) }).catch(() => {});
+    }
   }
   // Takes any text (one email per line, or a pasted sheet), finds the emails, adds the new ones.
   const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;

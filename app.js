@@ -2493,7 +2493,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '15';
+  const APP_VERSION = '16';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
