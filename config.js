@@ -13,7 +13,7 @@ window.PATHWAY_CONFIG = {
   // Keep this list the SAME as the one in firestore.rules.
   // Turn on (true) after adding https://pathway-6303d.web.app/__/auth/handler to Google's allowed redirect addresses.
   // It makes sign-in work inside the installed app (iPhone included) on the Firebase link.
-  useOwnAuthDomain: false,
+  useOwnAuthDomain: true,
   adminEmails: ['priyalmuchhal.game@gmail.com'],
   // Shown to people who don't have access yet.
   accessFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSeGOTJswdL6GWS78fUkTnNcpHGEQPAwLsapsJUNuCpWr-Bd6A/viewform?usp=header',
