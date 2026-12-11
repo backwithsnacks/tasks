@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Pathway · Mascot motion preview (style F)</title>
+<!-- Preview only, using the REAL app files (style.css, art.js, motion.js). Not linked from the app. -->
+<link rel="stylesheet" href="style.css?v=18">
+<style>
+  body { padding: 14px 14px 60px; }
+  .pv-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 12px; }
+  .pv-top h1 { font-size: 1.2rem; margin: 0; }
+  .pv-top label { display: flex; gap: 6px; align-items: center; font-weight: 700; font-size: .85rem; }
+  .pv-grid { overflow-x: auto; }
+  .pv-table { display: grid; grid-template-columns: 110px repeat(7, minmax(118px, 1fr)); gap: 8px; min-width: 980px; }
+  .pv-h { font-weight: 800; font-size: .82rem; padding: 4px; }
+  .pv-h small { display: block; color: var(--muted); font-weight: 600; }
+  .pv-cell { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 6px; }
+  .pv-pad { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--accent-soft); }
+  .pv-cell.night .pv-pad { background: radial-gradient(circle at 35% 30%, #ffffff1f, transparent 60%), #2b3560; }
+  .pv-cell.glow .pv-pad { box-shadow: 0 0 0 4px var(--good-soft), 0 0 22px var(--good); }
+  .pv-host { position: absolute; inset: 4%; }
+  .pv-tag { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); background: var(--ink); color: var(--card); border-radius: 99px; padding: 1px 7px; font-size: 10px; font-weight: 800; white-space: nowrap; z-index: 2; }
+  .pv-hearts { text-align: center; font-size: 10px; height: 14px; }
+  .pv-sec { margin: 22px 0 8px; font-size: 1rem; }
+  .pv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .pv-cards .mascot-card { margin: 0; }
+  .pv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pv-btns button { border: 1px solid var(--line); background: var(--bg); border-radius: 99px; padding: 5px 10px; font-size: .78rem; font-weight: 700; }
+  .pv-scroll { height: 260px; overflow-y: auto; border: 1px dashed var(--line); border-radius: 16px; padding: 8px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pv-scroll .pv-mini { aspect-ratio: 1; }
+</style>
+</head>
+<body>
+  <div class="pv-top">
+    <h1>Mascot motion preview: <span style="color:var(--accent)">style F “Cozy mix”</span></h1>
+    <label><input type="checkbox" id="rm"> Reduce motion (as if the phone setting is on)</label>
+    <label><input type="checkbox" id="dark"> Dark mode</label>
+  </div>
+  <p class="hint">Every cell replays its moment on a loop. Real app code: the same drawings, motion and timings as the app will use (tap .85s · task done 1.2s · evolution out 1.8s / in .9s).</p>
+
+  <h2 class="pv-sec">Today card (exactly as in the app)</h2>
+  <div class="pv-cards" id="cards"></div>
+
+  <h2 class="pv-sec">Every moment</h2>
+  <div class="pv-grid"><div class="pv-table" id="table"></div></div>
+
+  <h2 class="pv-sec">Reset journey: goodbye + hatch</h2>
+  <div class="pv-cards" id="farewell"></div>
+
+  <h2 class="pv-sec">Smooth scrolling test (24 idle mascots; off-screen ones pause)</h2>
+  <div class="pv-scroll" id="scroll"></div>
+
+  <script src="art.js?v=18"></script>
+  <script src="mascots.js?v=18"></script>
+  <script src="motion.js?v=18"></script>
+  <script>
+  (() => {
+    const Art = window.PathwayArt, M = window.PathwayMotion;
+    const STAGES = ['Baby', 'Toddler', 'Kid', 'Tween', 'Teenager', 'Young Adult', 'Adult', 'Wise Elder', 'Legend'];
+    const ID = { Pip: 'penguin', Momo: 'momo', Luna: 'moon', Sprout: 'sprout' };
+    const ROWS = [['Pip', 0], ['Pip', 4], ['Momo', 2], ['Momo', 8], ['Luna', 1], ['Luna', 6], ['Sprout', 0], ['Sprout', 7]];
+    const MOMENTS = [['idle', 'Idle', 'breathing, float, blinks'], ['tap', 'Tapped', 'small springy hop'], ['yay', 'Task done', 'happy hop'],
+      ['party', 'All done', 'celebration + glow'], ['sad', 'Sad', 'low hearts'], ['sleep', 'Sleepy', 'night, zzz'], ['evo', 'Evolution', 'next life stage']];
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    const timers = [];
+    const every = (ms, fn) => { fn(); timers.push(setInterval(fn, ms)); };
+
+    function cell(name, stage, moment) {
+      const c = el('div', 'pv-cell'), pad = el('div', 'pv-pad'), host = el('div', 'pv-host'), hearts = el('div', 'pv-hearts');
+      pad.append(host); c.append(pad, hearts);
+      const id = ID[name], mm = M.create(host);
+      const art = (mood, s = stage) => mm.setArt(Art.svg(id, s, { mood, stars: 1 }), `${id}${s}${mood}`);
+      if (moment === 'idle') { art('idle'); mm.setLoop('idle'); }
+      if (moment === 'tap') { art('idle'); mm.setLoop('idle'); every(3000, () => setTimeout(() => { art('happy'); mm.play('tap').then(() => setTimeout(() => art('idle'), 500)); }, 600)); }
+      if (moment === 'yay') { art('idle'); mm.setLoop('idle'); every(3400, () => setTimeout(() => { art('happy'); mm.play('yay').then(() => setTimeout(() => art('idle'), 700)); }, 600)); }
+      if (moment === 'party') { art('done'); mm.setLoop('party'); c.classList.add('glow'); }
+      if (moment === 'sad') { art('sad'); mm.setLoop('sad'); hearts.textContent = '❤️🤍🤍🤍🤍'; }
+      if (moment === 'sleep') { art('sleepy'); mm.setLoop('sleep'); c.classList.add('night'); }
+      if (moment === 'evo') {
+        const from = stage >= 8 ? 7 : stage, to = from + 1;
+        const tag = el('span', 'pv-tag'); c.append(tag);
+        const run = () => { tag.textContent = `${STAGES[from]} → ${STAGES[to]}`; art('idle', from); mm.setLoop('idle');
+          setTimeout(() => mm.evolve(Art.svg(id, to, { mood: 'happy', stars: 1 }), `${id}${to}evo`, { onSwap: () => { tag.textContent = `${STAGES[to]}! 🎉`; } }), 600); };
+        every(6200, run);
+      }
+      return c;
+    }
+    function build() {
+      timers.splice(0).forEach(clearInterval);
+      const t = document.getElementById('table'); t.replaceChildren(el('div', 'pv-h'));
+      MOMENTS.forEach(([, n, s]) => { const h = el('div', 'pv-h', n); h.append(el('small', '', s)); t.append(h); });
+      ROWS.forEach(([name, st]) => {
+        const h = el('div', 'pv-h', name); h.append(el('small', '', STAGES[st])); t.append(h);
+        MOMENTS.forEach(([m]) => t.append(cell(name, st, m)));
+      });
+      // Today cards: real markup + classes from the app
+      const cards = document.getElementById('cards'); cards.replaceChildren();
+      [['Pip', 4], ['Momo', 8], ['Luna', 1], ['Sprout', 0]].forEach(([name, st]) => {
+        const wrap = el('div');
+        const card = el('section', 'mascot-card'), btn = el('button', 'mascot'), face = el('span', 'face'), bub = el('div', 'bubble');
+        btn.type = 'button'; btn.append(face); bub.append(el('p', 'mascot-name', `${name} · ${STAGES[st]}`), el('p', 'mascot-line', 'Tap me, or use the buttons'));
+        card.append(btn, bub); wrap.append(card);
+        const mm = M.create(face), id = ID[name];
+        const set = (mood, loop) => { mm.setArt(Art.svg(id, st, { mood, stars: 1 }), `${id}${st}${mood}`); mm.setLoop(loop); btn.classList.toggle('glow', loop === 'party'); };
+        set('idle', 'idle');
+        btn.addEventListener('click', () => mm.play('tap'));
+        const b = el('div', 'pv-btns');
+        [['Tap', () => mm.play('tap')], ['Task done', () => { set('happy', 'idle'); mm.play('yay'); }], ['All done', () => { set('done', 'party'); mm.play('yay'); }],
+          ['Sad', () => set('sad', 'sad')], ['Sleepy', () => set('sleepy', 'sleep')], ['Idle', () => set('idle', 'idle')],
+          ['Evolve', () => st < 8 && mm.evolve(Art.svg(id, st + 1, { mood: 'happy' }), `${id}${st + 1}`)]].forEach(([l, f]) => { const x = el('button', '', l); x.type = 'button'; x.onclick = f; b.append(x); });
+        wrap.append(b); cards.append(wrap);
+      });
+      // Goodbye + hatch (same moves as the app)
+      const fw = document.getElementById('farewell'); fw.replaceChildren();
+      const c = el('div', 'pv-cell'), pad = el('div', 'pv-pad'), oldH = el('div', 'pv-host fw-art'), newH = el('div', 'pv-host fw-art');
+      pad.append(oldH, newH); c.append(pad); fw.append(c);
+      const om = M.create(oldH), nm = M.create(newH);
+      const run = () => {
+        oldH.hidden = false; oldH.classList.remove('rise'); newH.hidden = true;
+        om.setArt(Art.svg('momo', 8, { mood: 'happy', stars: 1 }), 'old'); om.setLoop('idle'); nm.setArt(Art.svg('penguin', 0, { mood: 'happy' }), 'new');
+        setTimeout(() => om.play('tap'), 300); setTimeout(() => om.play('tap'), 1300);
+        setTimeout(() => oldH.classList.add('rise'), 1700);
+        setTimeout(() => { oldH.hidden = true; newH.hidden = false; nm.play('evoIn'); }, 3400);
+      };
+      every(6500, run);
+      const sc = document.getElementById('scroll'); sc.replaceChildren();
+      const ids = Art.ids;
+      for (let i = 0; i < 24; i++) { const d = el('div', 'pv-mini'); const mm = M.create(d); mm.setArt(Art.svg(ids[i % ids.length], i % 9, { mood: 'idle', stars: 1 })); mm.setLoop('idle'); sc.append(d); }
+    }
+    document.getElementById('rm').addEventListener('change', (e) => { document.documentElement.classList.toggle('mm-rm', e.target.checked); });
+    document.getElementById('dark').addEventListener('change', (e) => { if (e.target.checked) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme; });
+    build();
+  })();
+  </script>
+</body>
+</html>
