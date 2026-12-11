@@ -8,7 +8,7 @@ const SETTINGS = 'pathway-settings';
 const OLD_SETTINGS = 'lore-settings';
 const OLD_PREFIXES = ['dayzy-', 'folio-', 'lore-'];
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=18', 'app.js?v=18', 'progress.js?v=18', 'art.js?v=18', 'mascots.js?v=18', 'vault.js?v=18', 'create.js?v=18', 'config.js?v=18', 'auth.js?v=18', 'move.js?v=18', 'firebase-app-compat.js?v=18', 'firebase-auth-compat.js?v=18',
+const FILES = ['./', 'index.html', 'style.css?v=18', 'app.js?v=18', 'progress.js?v=18', 'art.js?v=18', 'motion.js?v=18', 'mascots.js?v=18', 'vault.js?v=18', 'create.js?v=18', 'config.js?v=18', 'auth.js?v=18', 'move.js?v=18', 'firebase-app-compat.js?v=18', 'firebase-auth-compat.js?v=18',
   'manifest.json', 'pathway-192.png', 'pathway-512.png', 'pathway-maskable.png', 'pathway-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 

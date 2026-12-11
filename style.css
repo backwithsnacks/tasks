@@ -121,12 +121,8 @@ h2 { font-size: 1.05rem; margin: 0 0 10px; }
   border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin-bottom: 14px; }
 .mascot { flex: none; width: 74px; height: 74px; border-radius: 50%; border: none;
   background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--accent-soft);
-  font-size: 2.6rem; line-height: 1; display: grid; place-items: center; transition: transform .15s;
-  animation: breathe 3.5s ease-in-out infinite; }
-@keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+  font-size: 2.6rem; line-height: 1; display: grid; place-items: center; transition: transform .15s; }
 .mascot:active { transform: scale(.92); }
-.mascot.bounce { animation: bounce .6s; }
-@keyframes bounce { 0%,100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-12px) rotate(-8deg); } 60% { transform: translateY(0) rotate(6deg); } }
 .bubble { flex: 1; min-width: 0; }
 .mascot-name { margin: 0; font-size: .75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .mascot-line { margin: 2px 0 8px; font-weight: 600; }
@@ -619,19 +615,11 @@ body.app-locked .tabbar { display: none; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,.55); } 70% { box-shadow: 0 0 0 9px rgba(229,72,77,0); } 100% { box-shadow: 0 0 0 0 rgba(229,72,77,0); } }
 
 /* Buddy (pet mode) */
-.mascot-card { position: relative; overflow: hidden; }
+.mascot-card { position: relative; overflow: visible; clip-path: inset(-48px 0 0 0); } /* room above the card for the mascot's hops; sides and bottom stay trimmed */
 .mascot { position: relative; overflow: visible; }
-.mascot .face { display: inline-grid; place-items: center; font-size: calc(2.6rem * var(--grow, 1)); line-height: 1; animation: idle 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
 .mascot .face.photo { width: 74px; height: 74px; border-radius: 50%; overflow: hidden; animation: none; }
 .mascot .face.photo img { width: 100%; height: 100%; object-fit: cover; }
-@keyframes idle { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-3px) scale(1.03, .97); } }
-.mascot.sad .face { animation: droop 4s ease-in-out infinite; filter: saturate(.6); }
-@keyframes droop { 0%, 100% { transform: rotate(-4deg) translateY(2px); } 50% { transform: rotate(4deg) translateY(3px); } }
-.mascot.sleepy .face { animation: snooze 4s ease-in-out infinite; }
-@keyframes snooze { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-10deg) translateY(2px); } }
 .mascot.glow { box-shadow: 0 0 0 4px var(--good-soft), 0 0 22px var(--good); }
-.mascot.hop .face { animation: hopit .5s ease-out; }
-@keyframes hopit { 0% { transform: none; } 35% { transform: translateY(-14px) scale(1.1, .9); } 70% { transform: scale(.95, 1.05); } 100% { transform: none; } }
 .mascot .badge { position: absolute; top: -6px; right: -4px; font-size: 1.2rem; }
 .mascot .badge:empty { display: none; }
 .mascot .zzz { position: absolute; top: -8px; right: -2px; font-size: 1rem; animation: float-z 2.4s ease-in-out infinite; }
@@ -744,8 +732,6 @@ body.app-locked .tabbar { display: none; }
 .mascot { width: 84px; height: 84px; }
 .mascot .face { width: 100%; height: 100%; font-size: 0; display: block; }
 .mascot .face svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.mascot.wobble .face { animation: wobble 1.6s ease-in-out infinite; }
-@keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
 .mascot.legend { box-shadow: 0 0 0 3px #ffe27a, 0 0 24px rgba(255, 210, 80, .7); }
 .logo-av svg, .profile-av svg { width: 100%; height: 100%; display: block; }
 .mascot-picker .emo { display: block; width: 52px; height: 52px; margin: 0 auto; font-size: 0; }
@@ -779,9 +765,6 @@ body.app-locked .tabbar { display: none; }
 .evolve { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .evo-art { width: min(64vw, 260px); height: min(64vw, 260px); font-size: 6rem; display: grid; place-items: center; }
 .evo-art svg { width: 100%; height: 100%; }
-.evo-art.glow { animation: evo-glow 1.4s ease-in forwards; }
-@keyframes evo-glow { 0% { filter: drop-shadow(0 0 0 #fff); transform: scale(1); } 100% { filter: drop-shadow(0 0 30px #fff7c2) brightness(2.2); transform: scale(1.08); } }
-.evo-art.pop { animation: evo-pop .7s cubic-bezier(.2,1.6,.4,1); }
 @keyframes evo-pop { 0% { transform: scale(.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .evo-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 .evo-flash.go { animation: flash .6s ease-out; }
@@ -793,7 +776,7 @@ body.app-locked .tabbar { display: none; }
 .promo-card { max-width: 380px; width: 100%; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25); animation: evo-pop .6s cubic-bezier(.2,1.6,.4,1); }
 .promo-badge { display: grid; place-items: center; animation: wiggle 2s ease-in-out infinite; }
 .promo-card h2 { font-size: 1.6rem; margin: 8px 0 0; }
-.promo-art { width: 120px; height: 120px; margin: 4px auto; animation: bounce 1s ease-in-out infinite; }
+.promo-art { width: 120px; height: 120px; margin: 4px auto; }
 .promo-art svg { width: 100%; height: 100%; }
 
 /* Leaderboard */
@@ -848,9 +831,7 @@ body.app-locked .tabbar { display: none; }
 .hof-badge { display: inline-block; font-size: .72rem; line-height: 1.2; background: linear-gradient(90deg, #ffe27a, #f6c445); color: #5a3d00; border-radius: 99px; padding: 3px 8px; }
 .hof-item small { color: var(--muted); font-size: .7rem; font-weight: 700; }
 .hof-say { position: absolute; top: -6px; left: 50%; transform: translate(-50%, -100%); background: var(--ink); color: var(--card); font-size: .72rem; font-weight: 700; border-radius: 10px; padding: 4px 8px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none; z-index: 2; }
-.hof-item.hop .hof-art { animation: hof-hop .6s ease-out; }
 .hof-item.hop .hof-say { animation: hof-say 2.2s ease forwards; }
-@keyframes hof-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-12px) scale(1.06, .94); } 60% { transform: translateY(0) scale(1.05, .95); } 80% { transform: scale(.98, 1.02); } }
 @keyframes hof-say { 0% { opacity: 0; transform: translate(-50%, -80%); } 12%, 80% { opacity: 1; transform: translate(-50%, -100%); } 100% { opacity: 0; transform: translate(-50%, -100%); } }
 /* Goodbye + hatch */
 .farewell { position: fixed; inset: 0; z-index: 71; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px;
@@ -858,13 +839,10 @@ body.app-locked .tabbar { display: none; }
 .fw-stage { position: relative; width: min(60vw, 240px); height: min(60vw, 240px); }
 .fw-art { position: absolute; inset: 0; transform-origin: 50% 90%; }
 .fw-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.fw-art.wave { animation: fw-sway 1s ease-in-out infinite; }
 .fw-art.rise { animation: fw-rise 1.7s ease-in forwards; }
-.fw-art.hatch { animation: evo-pop .7s cubic-bezier(.2, 1.6, .4, 1); }
 .fw-wave { position: absolute; right: 4%; top: 18%; font-size: 2.4rem; transform-origin: 70% 80%; animation: fw-hand .5s ease-in-out infinite alternate; }
-@keyframes fw-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 @keyframes fw-hand { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
-@keyframes fw-rise { 0% { transform: none; filter: none; opacity: 1; } 100% { transform: translateY(-70%) scale(.6); filter: drop-shadow(0 0 18px #ffe27a) brightness(1.3); opacity: 0; } }
+@keyframes fw-rise { 0% { transform: none; opacity: 1; } 100% { transform: translateY(-70%) scale(.6); opacity: 0; } }
 
 /* ================= v13: sign-in and access ================= */
 .gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; overflow-y: auto;
@@ -889,3 +867,91 @@ body.gated > :not(.gate):not(.toast):not(#confetti):not(.move-screen) { visibili
 .move-card { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent-soft) 70%, var(--card)); }
 .move-card .row { flex-wrap: wrap; gap: 8px; }
 .move-screen { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: var(--bg); }
+
+/* ================= Mascot motion: style F "Cozy mix" (see motion.js) =================
+   Calm floaty idle + sleep (style B), smaller springy style-A hops. Only transform and opacity move. */
+.mm { position: relative; display: block; width: 100%; height: 100%; container-type: inline-size; }
+.mm-art, .mm-art svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.mm-art { will-change: transform, opacity; }
+.mm .m-body { transform-box: view-box; transform-origin: 60px 110px; }
+.mm .m-shadow { transform-box: fill-box; transform-origin: 50% 50%; }
+.mm .m-eye { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .16s ease-in-out; }
+.mm.blinking .m-eye { transform: scaleY(.1); }
+.mm-glow, .mm-fx { position: absolute; inset: 0; pointer-events: none; }
+.mm-glow { border-radius: 50%; background: radial-gradient(circle, #fffbe6 0%, #fff1b3cc 35%, #ffe27a00 70%); opacity: 0; }
+.mm-fx > span { position: absolute; }
+.mm-paused, .mm-paused * { animation-play-state: paused !important; }
+
+/* loops */
+.mm-idle .m-body { animation: mmF-idle 3.6s ease-in-out infinite; }
+.mm-idle .m-shadow { animation: mmB-sh 3.6s ease-in-out infinite; }
+.mm-sad .m-body { animation: mmB-sad 5s ease-in-out infinite; }
+.mm-sleep .m-body { animation: mmB-sleep 5s ease-in-out infinite; }
+.mm-party .m-body { animation: mmF-party 1.1s ease-in-out infinite; }
+.mm-party .m-shadow { animation: mmA-sh-party 1.1s ease-in-out infinite; }
+@keyframes mmF-idle { 0%, 100% { transform: translateY(0) scale(1.015, .985); } 50% { transform: translateY(-4%) scale(.99, 1.02); } }
+@keyframes mmB-sh { 0%, 100% { transform: scale(1); } 50% { transform: scale(.82); opacity: .7; } }
+@keyframes mmB-sad { 0%, 100% { transform: translateY(4%) scale(.98); } 50% { transform: translateY(6%) scale(.97, .95); } }
+@keyframes mmB-sleep { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(-8deg) translateY(2%) scale(1.02, .98); } }
+@keyframes mmF-party { 0%, 100% { transform: scale(1.08, .92); } 35% { transform: translateY(-18%) scale(.94, 1.08) rotate(-6deg); } 50% { transform: translateY(-20%) rotate(0); } 65% { transform: translateY(-18%) scale(.95, 1.06) rotate(6deg); } 90% { transform: translateY(0) scale(1); } }
+@keyframes mmA-sh-party { 0%, 100% { transform: scale(1.15); } 50% { transform: scale(.5); opacity: .45; } }
+
+/* one-off moves (win over the loop while they play) */
+.mm.mm-tap .m-body { animation: mmF-tap .85s ease-out both; }
+.mm.mm-tap .m-shadow { animation: mmA-sh-hop .85s ease-out both; }
+.mm.mm-yay .m-body { animation: mmA-yay 1.2s ease-out both; }
+.mm.mm-yay .m-shadow { animation: mmA-sh-yay 1.2s ease-out both; }
+.mm.mm-evoOut .mm-art { animation: mmB-evoOut 1.8s ease-in both; }
+.mm.mm-evoOut .mm-glow { animation: mm-glow-up 1.8s ease-in both; }
+.mm.mm-evoIn .m-body { animation: mmA-evoIn .9s ease-out both; }
+.mm.mm-evoIn .m-shadow { animation: mm-sh-in .9s ease-out both; }
+.mm.mm-evoIn .mm-glow { animation: mm-glow-down .9s ease-out both; }
+@keyframes mmF-tap { 0% { transform: none; } 15% { transform: scale(1.1, .9); } 40% { transform: translateY(-15%) scale(.94, 1.07) rotate(-4deg); } 58% { transform: translateY(-17%) rotate(3deg); } 78% { transform: translateY(0) scale(1.1, .9); } 90% { transform: scale(.98, 1.02); } 100% { transform: none; } }
+@keyframes mmA-sh-hop { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.15); } 45% { transform: scale(.5); opacity: .45; } 76% { transform: scale(1.2); } }
+@keyframes mmA-yay { 0% { transform: none; } 10% { transform: scale(1.18, .8); } 25% { transform: translateY(-20%) scale(.88, 1.14); } 40% { transform: translateY(0) scale(1.18, .84); } 50% { transform: scale(1.15, .82); } 65% { transform: translateY(-26%) scale(.86, 1.16) rotate(8deg); } 80% { transform: translateY(0) scale(1.2, .8); } 90% { transform: scale(.95, 1.05); } 100% { transform: none; } }
+@keyframes mmA-sh-yay { 0%, 40%, 80%, 100% { transform: scale(1.1); } 25%, 65% { transform: scale(.55); opacity: .45; } }
+@keyframes mmB-evoOut { 0% { transform: none; opacity: 1; } 70% { transform: translateY(-10%) scale(1.04); opacity: 1; } 100% { transform: translateY(-12%) scale(1.06); opacity: 0; } }
+@keyframes mm-glow-up { 0% { opacity: 0; transform: scale(.8); } 70% { opacity: .85; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1.15); } }
+@keyframes mmA-evoIn { 0% { transform: translateY(-22%) scale(.4, 1.5); } 40% { transform: translateY(0) scale(1.3, .72); } 60% { transform: scale(.9, 1.12); } 78% { transform: scale(1.06, .95); } 100% { transform: none; } }
+@keyframes mm-sh-in { 0% { transform: scale(.3); opacity: 0; } 40% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes mm-glow-down { 0% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.3); } }
+
+/* little effects */
+.mm-z { right: 8%; top: 8%; font-weight: 900; color: #9fb0ff; font-size: 10cqw; opacity: 0; animation: mm-zzz 4s ease-in-out infinite; animation-delay: var(--d); }
+.mm-z:nth-child(2) { font-size: 12cqw; } .mm-z:nth-child(3) { font-size: 14cqw; }
+@keyframes mm-zzz { 0% { transform: translate(0, 30%) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(90%, -160%) scale(1.15); opacity: 0; } }
+.mm-floaty { left: var(--x); top: 34%; font-size: 11cqw; animation: mm-floaty 1.8s ease-out forwards; }
+@keyframes mm-floaty { 0% { transform: translateY(20%) scale(.6); opacity: 0; } 25% { opacity: 1; transform: translateY(-10%) scale(1); } 100% { transform: translate(var(--dx), -260%) scale(1); opacity: 0; } }
+.mm-burst { left: 46%; top: 42%; font-size: 10cqw; color: #f6c445; animation: mm-burst .7s ease-out forwards; }
+@keyframes mm-burst { 0% { transform: translate(0, 0) scale(.3); opacity: 1; } 100% { transform: translate(calc(var(--dx) * 4), calc(var(--dy) * 4)) scale(1); opacity: 0; } }
+.mm-sparkle { left: var(--x); top: var(--y); font-size: 9cqw; color: #ffd96a; animation: mm-sparkle 2.4s ease-in-out forwards; }
+@keyframes mm-sparkle { 0% { opacity: 0; transform: translateY(40%) scale(.4); } 30% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-160%) scale(.7); } }
+.mm-flash { inset: 6%; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fff8d0 40%, #fff0 70%); animation: mm-flash .6s ease-out forwards; }
+@keyframes mm-flash { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.4); } }
+
+/* where mascots appear */
+.mascot .face.mm { width: 100%; height: 100%; }
+.evo-art.mm, .promo-art.mm, .fw-art.mm { display: block; }
+
+/* Reduce motion: no hops, floats or blinks. Gentle fades instead. */
+@media (prefers-reduced-motion: reduce) {
+  .mm .m-body, .mm .m-shadow, .mm .mm-art, .mm .mm-glow { animation: none !important; }
+  .mm .m-eye { transition: none !important; }
+  .mm .mm-fx > span { display: none !important; }
+  .mm.mm-tap .mm-art, .mm.mm-yay .mm-art { animation: mm-soft .7s ease both !important; }
+  .mm.mm-evoOut .mm-art { animation: mm-fade-out 1.8s ease both !important; }
+  .mm.mm-evoIn .mm-art { animation: mm-fade-in .9s ease both !important; }
+  .mm.mm-evoOut .mm-glow { animation: mm-fade-glow 1.8s ease both !important; }
+}
+/* (Same as above, switchable on the preview page with the "Reduce motion" checkbox.) */
+.mm-rm .mm .m-body, .mm-rm .mm .m-shadow, .mm-rm .mm .mm-art, .mm-rm .mm .mm-glow { animation: none !important; }
+.mm-rm .mm .m-eye { transition: none !important; }
+.mm-rm .mm .mm-fx > span { display: none !important; }
+.mm-rm .mm.mm-tap .mm-art, .mm-rm .mm.mm-yay .mm-art { animation: mm-soft .7s ease both !important; }
+.mm-rm .mm.mm-evoOut .mm-art { animation: mm-fade-out 1.8s ease both !important; }
+.mm-rm .mm.mm-evoIn .mm-art { animation: mm-fade-in .9s ease both !important; }
+.mm-rm .mm.mm-evoOut .mm-glow { animation: mm-fade-glow 1.8s ease both !important; }
+@keyframes mm-soft { 0%, 100% { opacity: 1; } 45% { opacity: .55; } }
+@keyframes mm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mm-fade-glow { from { opacity: 0; } to { opacity: .8; } }

@@ -573,7 +573,7 @@
       pet.lastStage = stageNow;
       setTimeout(() => evolve(from, stageNow), 300);
     } else if (after > before) {
-      setTimeout(() => { confetti(['🎉', '⭐']); bounce(); toast(`${buddyName()} reached level ${after}! 🎉`); }, 250);
+      setTimeout(() => { confetti(['🎉', '⭐']); happyHop(); toast(`${buddyName()} reached level ${after}! 🎉`); }, 250);
     }
     const lg = P.leagueIndex(pet.totalXp);
     if (lg > (pet.league || 0)) { pet.league = lg; setTimeout(() => promote(lg), stageNow > from0(before) ? 2600 : 500); }
@@ -615,6 +615,7 @@
   }
   // Shows the buddy (your photo, or the mascot at your current life stage) in a box. Used for the logo and settings.
   const Art = window.PathwayArt;
+  const Motion = window.PathwayMotion; // how mascots move (style F "Cozy mix"), see motion.js
   const curStage = () => stageInfo(levelInfo(state.pet.xp).lvl);
   function mascotSvg(id = state.mascot, mood = 'happy', stage) {
     const st = curStage();
@@ -640,28 +641,35 @@
   }
 
   // ----- Life stage evolution: old look glows → flash → new look pops in, with confetti -----
+  let evoTimer = 0;
   function evolve(from, to) {
     const box = $('evolve');
     if (!box) return;
     const st = P.CONFIG.stages[to];
     const name = buddyName();
-    const oldSvg = usePhoto() ? '' : Art.svg(state.mascot, from, { mood: 'happy' });
-    const newSvg = usePhoto() ? '' : Art.svg(state.mascot, to, { mood: 'happy', stars: curStage().stars });
-    $('evoArt').innerHTML = oldSvg || '⭐';
-    $('evoArt').className = 'evo-art glow';
-    $('evoText').textContent = `${name} is growing up…`;
-    box.hidden = false;
-    setTimeout(() => { $('evoFlash').classList.remove('go'); void $('evoFlash').offsetWidth; $('evoFlash').classList.add('go'); }, 1300);
-    setTimeout(() => {
-      $('evoArt').innerHTML = newSvg || '🌟';
-      $('evoArt').className = 'evo-art pop';
+    const finish = () => {
       $('evoText').textContent = `${name} grew into a ${st.name}! 🎉`;
       confetti(['🎉', '⭐', '✨']);
       toast(`${name} grew into a ${st.name}! 🎉`);
       renderMascot(true);
-    }, 1600);
-    setTimeout(() => { box.hidden = true; }, 5200);
+    };
+    clearTimeout(evoTimer);
+    $('evoText').textContent = `${name} is growing up…`;
+    box.hidden = false;
+    if (usePhoto()) { // no drawing to animate: just the words and confetti
+      $('evoArt').textContent = '🌟';
+      setTimeout(finish, 1200);
+      evoTimer = setTimeout(() => { box.hidden = true; }, 4200);
+      return;
+    }
+    // Style F evolution: the old look glows (1.8s) → soft flash → the new stage pops in (.9s).
+    const mm = Motion.create($('evoArt'));
+    mm.setArt(Art.svg(state.mascot, from, { mood: 'happy' }), `evo-${state.mascot}-${from}`);
+    mm.setLoop('idle');
+    setTimeout(() => mm.evolve(Art.svg(state.mascot, to, { mood: 'happy', stars: curStage().stars }), `evo-${state.mascot}-${to}`, { onSwap: finish }), 500);
+    evoTimer = setTimeout(() => { box.hidden = true; }, 500 + Motion.DUR.evoOut + Motion.DUR.evoIn + 2400);
   }
+
 
   // ----- Leagues -----
   const LEAGUES = P.CONFIG.leagues;
@@ -698,7 +706,8 @@
     $('promoBadge').innerHTML = leagueBadge(l, 120);
     $('promoTitle').textContent = `${l.name} league!`;
     $('promoText').textContent = `${buddyName()} is cheering! You climbed to ${l.name} ${l.e} with ${fmtXp(state.pet.totalXp)} lifetime XP.`;
-    $('promoArt').innerHTML = usePhoto() ? '' : mascotSvg(state.mascot, 'done');
+    if (usePhoto()) $('promoArt').replaceChildren();
+    else { const pm = Motion.create($('promoArt')); pm.setArt(mascotSvg(state.mascot, 'done'), `promo-${state.mascot}-${curStage().i}`); pm.setLoop('party'); }
     $('promo').style.setProperty('--lc', l.c);
     $('promo').hidden = false;
     confetti(['🎉', l.e, '⭐']);
@@ -757,7 +766,9 @@
     const row = el('div', 'journey');
     P.CONFIG.stages.forEach((s, i) => {
       const t = el('div', 'jr-stage' + (i < cur ? ' reached' : i === cur ? ' current' : ' locked'));
-      const art = el('div', 'jr-art'); art.innerHTML = Art.svg(state.mascot, i, { mood: i <= cur ? 'happy' : 'idle' });
+      const art = el('div', 'jr-art');
+      if (i <= cur) { const jm = Motion.create(art); jm.setArt(Art.svg(state.mascot, i, { mood: 'happy' })); jm.setLoop('idle'); } // reached: gently alive
+      else art.innerHTML = Art.svg(state.mascot, i, { mood: 'idle' }); // locked silhouette stays still
       t.append(art, el('b', '', s.name), el('small', '', i <= cur ? (i === cur ? 'now' : '✓') : `Lv ${s.min}`));
       row.append(t);
     });
@@ -781,7 +792,7 @@
     if (!list.length) { box.append(el('p', 'hint hof-empty', 'No Legends yet. Raise a mascot to Level 27 and it lives here forever 👑')); return box; }
     [...list].reverse().forEach((e) => {
       const card = el('button', 'hof-item'); card.type = 'button';
-      const art = el('span', 'hof-art'); art.innerHTML = Art.svg(e.mascotId, 8, { mood: 'happy', stars: stageInfo(e.finalLevel).stars });
+      const art = el('span', 'hof-art'); const hm = Motion.create(art); hm.setArt(Art.svg(e.mascotId, 8, { mood: 'happy', stars: stageInfo(e.finalLevel).stars })); hm.setLoop('idle');
       const say = el('span', 'hof-say');
       card.append(say, art, el('b', 'hof-badge', `Raised ${nameOf(e.mascotId)} to Legend 👑`),
         el('small', '', `${fmtDate(e.graduatedOn)} · ${e.daysTaken} day${e.daysTaken === 1 ? '' : 's'} · Lv ${e.finalLevel}${e.generation > 1 ? ` · Gen ${e.generation}` : ''}`));
@@ -789,7 +800,7 @@
       card.addEventListener('click', () => {
         const m = MASCOTS[e.mascotId] || MASCOTS.sprout;
         say.textContent = pick([...(m.tap || []), ...(m.done || [])]);
-        card.classList.remove('hop'); void card.offsetWidth; card.classList.add('hop');
+        card.classList.remove('hop'); void card.offsetWidth; card.classList.add('hop'); hm.play('tap');
       });
       box.append(card);
     });
@@ -801,7 +812,8 @@
     const { lvl } = levelInfo(state.pet.xp), st = stageInfo(lvl);
     const legend = lvl >= LEGEND_LVL;
     const who = usePhoto() ? 'Your buddy' : buddyName();
-    const art = el('div', 'reset-art'); art.innerHTML = usePhoto() ? '' : mascotSvg(state.mascot, legend ? 'done' : 'happy');
+    const art = el('div', 'reset-art');
+    if (!usePhoto()) { const rm = Motion.create(art); rm.setArt(mascotSvg(state.mascot, legend ? 'done' : 'happy')); rm.setLoop(legend ? 'party' : 'idle'); }
     const msg = legend
       ? el('p', 'reset-msg', `${who} is a Legend! 👑 Send ${who} to the Hall of Fame and raise a new mascot from Baby? Your league, lifetime XP and streaks stay.`)
       : el('p', 'reset-msg', `Start over from Baby? ${who}’s growth (Lv ${lvl} ${st.label}) will be lost. Your league, lifetime XP and streaks stay.`);
@@ -849,19 +861,23 @@
     fwTimers.forEach(clearTimeout); fwTimers = [];
     const at = (ms, fn) => fwTimers.push(setTimeout(fn, ms));
     const oldName = photo ? 'Your old buddy' : nameOf(oldId), newName = nameOf(newId);
-    $('fwOld').innerHTML = photo ? '' : Art.svg(oldId, oldStage.i, { mood: 'happy', stars: oldStage.stars });
-    $('fwOld').className = 'fw-art wave'; $('fwOld').hidden = false;
-    $('fwNew').innerHTML = Art.svg(newId, 0, { mood: 'happy' }); $('fwNew').hidden = true; $('fwNew').className = 'fw-art';
+    $('fwOld').className = 'fw-art'; $('fwOld').hidden = false;
+    $('fwNew').className = 'fw-art'; $('fwNew').hidden = true;
+    let om = null;
+    if (photo) $('fwOld').replaceChildren();
+    else { om = Motion.create($('fwOld')); om.setArt(Art.svg(oldId, oldStage.i, { mood: 'happy', stars: oldStage.stars })); om.setLoop('idle'); }
+    const nm = Motion.create($('fwNew')); nm.setArt(Art.svg(newId, 0, { mood: 'happy' })); nm.setLoop('idle');
+    if (om) { at(300, () => om.play('tap')); at(1300, () => om.play('tap')); } // little goodbye hops
     $('fwWave').hidden = false;
     $('fwText').textContent = `Bye, ${oldName}! Thanks for everything 💛`;
     box.hidden = false;
     const close = () => { fwTimers.forEach(clearTimeout); fwTimers = []; box.hidden = true; };
     box.onclick = close;
-    if (legend) at(1700, () => { $('fwWave').hidden = true; $('fwOld').className = 'fw-art rise'; $('fwText').textContent = `${oldName} joined the Hall of Fame 👑`; confetti(['👑', '⭐', '✨']); });
+    if (legend) at(1700, () => { $('fwWave').hidden = true; $('fwOld').classList.add('rise'); $('fwText').textContent = `${oldName} joined the Hall of Fame 👑`; confetti(['👑', '⭐', '✨']); });
     const hatch = legend ? 3400 : 1900;
     at(hatch, () => {
       $('fwWave').hidden = true; $('fwOld').hidden = true;
-      $('fwNew').hidden = false; $('fwNew').className = 'fw-art hatch';
+      $('fwNew').hidden = false; nm.play('evoIn'); // the baby pops in, style-F evolution "in" move
       $('fwText').textContent = `Welcome, baby ${newName}! 🐣`;
       confetti(['🐣', '✨', '💛']);
     });
@@ -963,15 +979,18 @@
     const happy = state.pet.happy;
     const mood = buddyMood();
     const face = $('mascotFace');
-    if (usePhoto()) drawAvatar(face); else face.innerHTML = mascotSvg(state.mascot, mood);
+    if (usePhoto()) { if (faceMotion) { faceMotion.destroy(); faceMotion = null; face.classList.remove('mm'); } drawAvatar(face); }
+    else {
+      if (!faceMotion || !faceMotion.alive()) faceMotion = Motion.create(face);
+      // Only redraw when the look really changes, so the calm idle isn't restarted on every update.
+      faceMotion.setArt(mascotSvg(state.mascot, mood), `${state.mascot}|${st.i}|${st.stars}|${mood}`);
+      faceMotion.setLoop(mood === 'done' ? 'party' : mood === 'sleepy' ? 'sleep' : (mood === 'sad' || mood === 'droopy') ? 'sad' : 'idle');
+    }
     face.classList.toggle('photo', usePhoto());
     $('mascotBadge').textContent = '';
     $('mascotZzz').hidden = !(usePhoto() && mood === 'sleepy');
     const box = $('mascot');
-    box.classList.toggle('sad', mood === 'sad');
-    box.classList.toggle('sleepy', mood === 'sleepy');
-    box.classList.toggle('glow', mood === 'done');
-    box.classList.toggle('wobble', st.i === 1);
+    box.classList.toggle('glow', mood === 'done'); // soft glow ring when everything is done
     box.classList.toggle('legend', st.i === 8);
     const who = usePhoto() ? (state.profile.name || 'You') : m.name;
     const gen = state.pet.generation || 1;
@@ -984,7 +1003,7 @@
     const lineKey = prog + (wilted ? '-wilt' : '');
     if (forceNew || lineKey !== lastMood || !lastLine) {
       lastLine = pick(wilted && lines.wilt && prog !== 'empty' ? lines.wilt : lines[prog]);
-      if (prog === 'done' && lastMood && !lastMood.startsWith('done')) { bounce(); confetti(['🎉', '⭐']); }
+      if (prog === 'done' && lastMood && !lastMood.startsWith('done')) { happyHop(); confetti(['🎉', '⭐']); }
     }
     lastMood = lineKey;
     const sadLine = happy < 30 && prog !== 'done' && prog !== 'empty' ? ' (feeling a bit low… a task would cheer me up)' : '';
@@ -995,9 +1014,10 @@
     scheduleNotify();
   }
 
-  function animate(cls) { const e = $('mascot'); e.classList.remove('bounce', 'hop'); void e.offsetWidth; e.classList.add(cls); }
-  const bounce = () => animate('bounce');
-  const hop = () => animate('hop');
+  // The Today mascot's moves (style F): a small springy hop when tapped, a happy hop for a ticked task.
+  let faceMotion = null;
+  const tapHop = () => { if (faceMotion && !usePhoto()) faceMotion.play('tap'); };
+  const happyHop = () => { if (faceMotion && !usePhoto()) faceMotion.play('yay'); };
 
   function updateCountdown() {
     const now = new Date();
@@ -1026,7 +1046,7 @@
     if (allDone && state.pet.bonusDay !== today) { state.pet.bonusDay = today; addXp(X.allDone); toast(`🎉 All done! +${X.allDone} XP bonus`); }
     else if (!allDone && state.pet.bonusDay === today && !t.done) { state.pet.bonusDay = ''; addXp(-X.allDone); }
     save(); renderToday();
-    if (t.done && !allDone) hop();
+    if (t.done && !allDone) happyHop();
   }
   function toggleKeep(id) {
     const t = findTask(id); if (!t) return;
@@ -1053,7 +1073,7 @@
 
   $('mascot').addEventListener('click', () => {
     const m = MASCOTS[state.mascot] || MASCOTS.sprout;
-    bounce();
+    tapHop();
     $('mascotLine').textContent = pick(usePhoto() ? SELF.tap : m.tap);
     setTimeout(() => renderMascot(true), 2200);
   });
@@ -2212,7 +2232,7 @@
         const changed = state.mascot !== id;
         // Only the look changes. XP, level, life stage and league belong to you and stay exactly the same.
         state.mascot = id; state.profile.avatar = 'mascot';
-        save(); lastLine = ''; renderToday(); bounce(); syncIcon(); onPick();
+        save(); lastLine = ''; renderToday(); tapHop(); syncIcon(); onPick();
         if (changed) toast(`${m.name} is your buddy, logo and app icon now. The home screen icon can take up to a day to change.`);
       });
       return b;
