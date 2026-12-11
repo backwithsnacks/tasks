@@ -1,4 +1,4 @@
-// Pathway progression: XP, levels, life stages and personal leagues.
+// Pathway progression: XP, levels and life stages.
 // All the numbers live in CONFIG so they're easy to tweak. Nothing here touches the internet.
 (function (root) {
   'use strict';
@@ -15,10 +15,11 @@
       streakPerDay: 10,  // …and gives +10 for every day past 2 (day 3: +10, day 4: +20 …)
       streakMax: 50      // …up to +50 a day
     },
-    // XP needed to finish a level: base + (level - 1) * step.  Level 1 → 400, level 2 → 425 …
-    level: { base: 400, step: 25 },
-    // The formula used before this update (only needed to move old saves across).
-    oldLevel: { base: 50, step: 25 },
+    // XP needed to finish a level: base + (level - 1) * step.  Level 1 → 500, level 2 → 530 …
+    level: { base: 500, step: 30 },
+    // Older formulas (only needed to move old saves across).
+    v2Level: { base: 400, step: 25 },   // xpVersion 2
+    oldLevel: { base: 50, step: 25 },   // xpVersion 1
     // Life stages. Same for every mascot. "min" is the level the stage starts at.
     stages: [
       { id: 'baby', name: 'Baby', min: 1 },
@@ -32,19 +33,6 @@
       { id: 'legend', name: 'Legend', min: 27 }
     ],
     legendStarEvery: 3, // after level 27: Legend ★2 at level 30, ★3 at 33 …
-    // Personal leagues, by lifetime XP.
-    leagues: [
-      { id: 'bronze', name: 'Bronze', e: '🥉', min: 0, c: '#c07a3a', c2: '#e8b07a' },
-      { id: 'silver', name: 'Silver', e: '🥈', min: 1000, c: '#8e99a6', c2: '#d5dbe2' },
-      { id: 'gold', name: 'Gold', e: '🥇', min: 3000, c: '#d9a514', c2: '#ffe27a' },
-      { id: 'sapphire', name: 'Sapphire', e: '🔷', min: 6000, c: '#2a62d1', c2: '#7fb0ff' },
-      { id: 'ruby', name: 'Ruby', e: '❤️', min: 10000, c: '#c8243e', c2: '#ff7b8f' },
-      { id: 'emerald', name: 'Emerald', e: '💚', min: 15000, c: '#14935c', c2: '#6fe0a8' },
-      { id: 'amethyst', name: 'Amethyst', e: '💜', min: 22000, c: '#7a3fc9', c2: '#c9a4ff' },
-      { id: 'pearl', name: 'Pearl', e: '🤍', min: 30000, c: '#b9b2a4', c2: '#fbf8f1' },
-      { id: 'obsidian', name: 'Obsidian', e: '🖤', min: 40000, c: '#26232e', c2: '#6c6580' },
-      { id: 'diamond', name: 'Diamond', e: '💎', min: 55000, c: '#1fb3d6', c2: '#b8f2ff' }
-    ]
   };
 
   const xpForLevel = (lvl, f = CONFIG.level) => f.base + (lvl - 1) * f.step;
@@ -71,28 +59,28 @@
     return { i, id: s.id, name: s.name, stars, label: stars > 1 ? `${s.name} ★${stars}` : s.name };
   }
 
-  function leagueIndex(total) {
-    let i = 0;
-    CONFIG.leagues.forEach((l, k) => { if (total >= l.min) i = k; });
-    return i;
-  }
-  function leagueInfo(total) {
-    const i = leagueIndex(total), league = CONFIG.leagues[i], next = CONFIG.leagues[i + 1] || null;
-    const toNext = next ? next.min - total : 0;
-    const pct = next ? (total - league.min) / (next.min - league.min) : 1;
-    return { i, league, next, toNext, pct: Math.max(0, Math.min(1, pct)) };
-  }
-
   const streakBonus = (streak) => (streak >= CONFIG.xp.streakFrom ? Math.min(CONFIG.xp.streakMax, CONFIG.xp.streakPerDay * (streak - (CONFIG.xp.streakFrom - 1))) : 0);
 
-  // Move an old save to the new, bigger XP numbers. Nobody's level goes down:
+  // Move journey XP from one formula to another. Nobody's level goes down:
   // same level as before, and the same share of the way through it.
-  function migratePet(pet) {
-    if (!pet || pet.xpVersion === 2) return pet;
-    const old = levelInfo(pet.xp || 0, CONFIG.oldLevel);
+  function convertXp(xp, from, to) {
+    const old = levelInfo(xp || 0, from);
     const share = old.need ? old.into / old.need : 0;
-    const xp = xpToStart(old.lvl) + Math.floor(share * xpForLevel(old.lvl));
-    return { ...pet, xp, totalXp: Math.max(xp, pet.totalXp || 0), xpVersion: 2, league: leagueIndex(Math.max(xp, pet.totalXp || 0)) };
+    return xpToStart(old.lvl, to) + Math.floor(share * xpForLevel(old.lvl, to));
+  }
+  // Bring an old save up to xpVersion 3. Runs once: v1 → v2 → v3, or v2 → v3.
+  function migratePet(pet) {
+    if (!pet || pet.xpVersion === 3) return pet;
+    let p = { ...pet };
+    if (p.xpVersion !== 2) {
+      const xp = convertXp(p.xp, CONFIG.oldLevel, CONFIG.v2Level);
+      p = { ...p, xp, totalXp: Math.max(xp, p.totalXp || 0), xpVersion: 2 };
+    }
+    // v2 → v3: only journey XP changes. Lifetime XP (totalXp) stays exactly the same.
+    p.xp = convertXp(p.xp, CONFIG.v2Level, CONFIG.level);
+    p.xpVersion = 3;
+    delete p.league; // leagues were removed
+    return p;
   }
 
   // Weeks start on Monday. Keys look like "2026-11-30".
@@ -109,5 +97,5 @@
     return w;
   }
 
-  root.PathwayProgress = { CONFIG, xpForLevel, levelInfo, xpToStart, stageIndex, stageInfo, leagueIndex, leagueInfo, streakBonus, migratePet, weekKey, weekTotals };
+  root.PathwayProgress = { CONFIG, xpForLevel, levelInfo, xpToStart, stageIndex, stageInfo, streakBonus, migratePet, weekKey, weekTotals };
 })(typeof window !== 'undefined' ? window : globalThis);

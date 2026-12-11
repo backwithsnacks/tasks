@@ -727,7 +727,7 @@ body.app-locked .tabbar { display: none; }
 .install-steps li { margin-bottom: 8px; }
 .key { display: inline-block; min-width: 26px; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; background: var(--bg); font-weight: 800; }
 
-/* ================= v7: drawn mascots, XP, leagues ================= */
+/* ================= v7: drawn mascots, XP ================= */
 .tools { grid-template-columns: repeat(5, 1fr); }
 .mascot { width: 84px; height: 84px; }
 .mascot .face { width: 100%; height: 100%; font-size: 0; display: block; }
@@ -743,15 +743,6 @@ body.app-locked .tabbar { display: none; }
 .two-btns { display: flex; gap: 8px; margin-bottom: 8px; }
 .two-btns > * { flex: 1; text-align: center; }
 
-/* League card */
-.league-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 10px 14px; margin-bottom: 14px; box-shadow: var(--shadow); }
-.lg-badge { flex: none; display: grid; place-items: center; }
-.lg-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.lg-bar { height: 8px; }
-.lg-bar span { transition: width .6s cubic-bezier(.3,1.4,.6,1); }
-.lg-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.lg-row small { color: var(--muted); font-size: .75rem; font-weight: 700; }
-.lg-week.up { color: var(--good) !important; } .lg-week.down { color: #e5484d !important; }
 
 /* Ask for the live notification */
 .notif-ask { display: flex; align-items: center; gap: 10px; background: var(--keep-soft); border: 1px solid color-mix(in srgb, var(--accent-2) 40%, var(--line)); border-radius: 18px; padding: 10px 12px; margin-bottom: 14px; }
@@ -771,22 +762,8 @@ body.app-locked .tabbar { display: none; }
 @keyframes flash { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
 .evo-text { font-size: 1.3rem; font-weight: 900; text-align: center; padding: 0 24px; margin-top: 12px; }
 
-/* League promotion */
-.promo { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--lc, #d9a514) 45%, transparent), color-mix(in srgb, var(--bg) 92%, transparent) 70%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.promo-card { max-width: 380px; width: 100%; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25); animation: evo-pop .6s cubic-bezier(.2,1.6,.4,1); }
-.promo-badge { display: grid; place-items: center; animation: wiggle 2s ease-in-out infinite; }
-.promo-card h2 { font-size: 1.6rem; margin: 8px 0 0; }
-.promo-art { width: 120px; height: 120px; margin: 4px auto; }
-.promo-art svg { width: 100%; height: 100%; }
 
 /* Leaderboard */
-.ladder { display: grid; gap: 6px; }
-.rung { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; background: var(--bg); }
-.rung-info { flex: 1; display: flex; flex-direction: column; }
-.rung-info small { color: var(--muted); font-size: .75rem; }
-.rung.locked { opacity: .5; filter: grayscale(.9); }
-.rung.me { border: 2px solid var(--lc); background: color-mix(in srgb, var(--lc) 14%, var(--card)); }
-.rung-you { font-size: .7rem; font-weight: 900; color: #fff; background: var(--lc); border-radius: 99px; padding: 3px 8px; }
 .best-weeks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .best-weeks li { display: flex; align-items: center; gap: 10px; background: var(--bg); border-radius: 12px; padding: 8px 10px; font-size: .9rem; }
 .best-weeks li.cur { outline: 2px solid var(--accent); background: var(--accent-soft); }
@@ -931,7 +908,7 @@ body.gated > :not(.gate):not(.toast):not(#confetti):not(.move-screen) { visibili
 
 /* where mascots appear */
 .mascot .face.mm { width: 100%; height: 100%; }
-.evo-art.mm, .promo-art.mm, .fw-art.mm { display: block; }
+.evo-art.mm, .fw-art.mm { display: block; }
 
 /* Reduce motion: no hops, floats or blinks. Gentle fades instead. */
 @media (prefers-reduced-motion: reduce) {
@@ -955,3 +932,7 @@ body.gated > :not(.gate):not(.toast):not(#confetti):not(.move-screen) { visibili
 @keyframes mm-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes mm-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mm-fade-glow { from { opacity: 0; } to { opacity: .8; } }
+
+/* Records: this week vs last week */
+.rec-week { font-weight: 800; margin: 0 0 6px; }
+.rec-week.up { color: var(--good); } .rec-week.down { color: #e5484d; }

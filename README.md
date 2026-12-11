@@ -15,11 +15,11 @@
 You pick **Girl** or **Boy**, a colour theme, and a buddy (a mascot, or your own photo and name).
 Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can switch it on or off in Settings.
 
-## XP, life stages and leagues (v7)
-- **XP**: tick a task +20 (unticking takes it back), finish everything +30, write today’s page +25, log today’s vibe +10, streak bonus +10 per day past day 2 (max +50 a day). Levels need 400 XP, then 25 more each level. All numbers are in `progress.js` (`CONFIG`).
+## XP and life stages (v7, updated v20)
+- **XP**: tick a task +20 (unticking takes it back), finish everything +30, write today’s page +25, log today’s vibe +10, streak bonus +10 per day past day 2 (max +50 a day). Levels need 500 XP, then 30 more each level. Total XP to reach each stage: Toddler 1,030 · Kid 2,800 · Tween 5,580 · Teenager 8,840 · Young Adult 11,600 · Adult 15,700 · Wise Elder 19,090 · Legend 22,750. Older saves were moved across once (xpVersion 3) with the same level and the same share of progress, so nobody went down. All numbers are in `progress.js` (`CONFIG`).
 - **9 life stages**, same for every mascot: Baby (Lv 1) → Toddler (3) → Kid (6) → Tween (10) → Teenager (14) → Young Adult (17) → Adult (21) → Wise Elder (24) → Legend (27, then ★2, ★3 … every 3 levels). New stages play an evolution animation. Settings → Your buddy → Life journey shows all 9.
 - **Mascots** are drawn in code (`art.js`): 12 characters × 9 stages, with shared moods (happy, sleepy, sad, droopy, all-done glow). Progress belongs to you, so switching mascots keeps your level and stage.
-- **Personal leagues** by lifetime XP: Bronze → Silver → Gold → Sapphire → Ruby → Emerald → Amethyst → Pearl → Obsidian → Diamond. League card on Today; ladder, best weeks and stats in Vibes → Leagues & records.
+- **Records** (Vibes → Records): this week vs last week, your best weeks, stats (lifetime XP, level and stage, streaks, best week, days active) and the Hall of Fame.
 - **Live notification** in the notification bar (Android; iPhone only when added to the Home Screen).
 - Every file is in one folder (no sub-folders), so uploads can’t break the paths.
 

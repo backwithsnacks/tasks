@@ -17,7 +17,7 @@
   <meta name="application-name" content="Pathway">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <!-- ===== Sign in / access (auth.js). Covers the whole app until access is confirmed. ===== -->
@@ -121,16 +121,6 @@
         </div>
       </section>
 
-      <button type="button" class="league-card" id="leagueCard" aria-label="Open leagues and records">
-        <span class="lg-badge" id="lgBadge"></span>
-        <span class="lg-info">
-          <b id="lgName"></b>
-          <span class="bar lg-bar"><span id="lgFill"></span></span>
-          <span class="lg-row"><small id="lgNext"></small><small class="lg-week" id="lgWeek"></small></span>
-        </span>
-        <span class="chev">›</span>
-      </button>
-
       <section class="notif-ask" id="notifAsk" hidden>
         <span class="na-art" id="naArt" aria-hidden="true"></span>
         <span class="na-text"><b id="naTitle"></b><small>See your progress without opening the app.</small></span>
@@ -198,9 +188,9 @@
         <h2 id="vMonthTitle"></h2>
         <button type="button" class="round" id="vNextMonth" aria-label="Next month">›</button>
       </div>
-      <button type="button" class="mag-card" id="leaguesBtn">
+      <button type="button" class="mag-card" id="recordsBtn">
         <span class="mag-ico" aria-hidden="true">🏆</span>
-        <span class="cover-info"><b>Leagues & records</b><small>Your league ladder, best weeks and stats</small></span>
+        <span class="cover-info"><b>Records</b><small>Your best weeks, weekly XP and stats</small></span>
         <span class="chev">›</span>
       </button>
       <button type="button" class="mag-card" id="magBtn">
@@ -414,7 +404,7 @@
       <!-- Developer tools: only shown to the admin (see isAdmin() in app.js). Never visible to normal users. -->
       <section class="card" id="devCard" hidden>
         <h3>🛠 Developer</h3>
-        <p class="hint">Only you can see this. For testing: jumps your buddy straight to Legend (Level 27). Lifetime XP and league are not changed.</p>
+        <p class="hint">Only you can see this. For testing: jumps your buddy straight to Legend (Level 27). Lifetime XP is not changed.</p>
         <div class="row"><button type="button" id="jumpLegendBtn">👑 Jump to Legend</button></div>
         <h3 class="mini">Who can use the app</h3>
         <p class="hint">Add or remove approved Gmail addresses. Changes work straight away, no update needed.</p>
@@ -571,15 +561,6 @@
     <p class="hint">Tap to skip</p>
   </div>
 
-  <!-- ===== League promotion ===== -->
-  <div class="promo" id="promo" hidden>
-    <div class="promo-card">
-      <div class="promo-badge" id="promoBadge"></div>
-      <h2 id="promoTitle"></h2>
-      <div class="promo-art" id="promoArt"></div>
-      <p id="promoText"></p>
-      <button type="button" class="big-btn" id="promoClose">Keep going →</button>
-    </div>
   </div>
 
   <canvas id="confetti" aria-hidden="true"></canvas>
@@ -589,17 +570,17 @@
     <button type="button" id="toastUndo">Undo</button>
   </div>
 
-  <script src="config.js?v=19"></script>
-  <script src="firebase-app-compat.js?v=19"></script>
-  <script src="firebase-auth-compat.js?v=19"></script>
-  <script src="auth.js?v=19"></script>
-  <script src="progress.js?v=19"></script>
-  <script src="art.js?v=19"></script>
-  <script src="motion.js?v=19"></script>
-  <script src="mascots.js?v=19"></script>
-  <script src="vault.js?v=19"></script>
-  <script src="move.js?v=19"></script>
-  <script src="app.js?v=19"></script>
-  <script src="create.js?v=19"></script>
+  <script src="config.js?v=20"></script>
+  <script src="firebase-app-compat.js?v=20"></script>
+  <script src="firebase-auth-compat.js?v=20"></script>
+  <script src="auth.js?v=20"></script>
+  <script src="progress.js?v=20"></script>
+  <script src="art.js?v=20"></script>
+  <script src="motion.js?v=20"></script>
+  <script src="mascots.js?v=20"></script>
+  <script src="vault.js?v=20"></script>
+  <script src="move.js?v=20"></script>
+  <script src="app.js?v=20"></script>
+  <script src="create.js?v=20"></script>
 </body>
 </html>

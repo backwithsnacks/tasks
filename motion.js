@@ -1,7 +1,7 @@
 // motion.js: how the mascots move. Style F, "Cozy mix" (chosen in animation-lab.html):
 // calm, floaty idle and sleep (from style B) with smaller, springy style-A hops when you do things.
 //
-// One system for every place a mascot appears (Today card, evolution, league promotion, Hall of Fame,
+// One system for every place a mascot appears (Today card, evolution, Hall of Fame,
 // Life journey, reset goodbye + hatch). The CSS keyframes are in style.css ("Mascot motion").
 //
 // - Only transform and opacity are animated (smooth on mid-range phones, no layout work).

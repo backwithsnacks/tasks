@@ -88,13 +88,13 @@
   // (Old saves may still have a 'fertile' field. Nothing reads it any more.)
   const freshCycle = () => ({ periods: [], log: {}, len: 28, plen: 5 });
   // The pet belongs to the USER, not to a mascot: switching mascots never touches it.
-  const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 2, happy: 70, bonusDay: '', league: 0, streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0, generation: 1, journeyStart: dayKey() });
+  const freshPet = () => ({ xp: 0, totalXp: 0, xpVersion: 3, happy: 70, bonusDay: '', streak: 0, bestStreak: 0, lastActive: '', journalDay: '', moodDay: '', recordWeek: '', lastStage: 0, generation: 1, journeyStart: dayKey() });
   // Old saves: move the XP to the new, bigger numbers once (same level, same share of the way through it).
   const migratePet = (p) => {
     const old = p && typeof p === 'object' ? p : {};
-    const m = old.xpVersion === 2 ? old : P.migratePet({ ...old, xp: Number.isFinite(old.xp) ? old.xp : 0 });
+    const m = old.xpVersion === 3 ? old : P.migratePet({ ...old, xp: Number.isFinite(old.xp) ? old.xp : 0 });
     const pet = { ...freshPet(), ...m };
-    if (old.xpVersion !== 2) pet.lastStage = P.stageIndex(P.levelInfo(pet.xp).lvl);
+    if (old.xpVersion !== 2 && old.xpVersion !== 3) pet.lastStage = P.stageIndex(P.levelInfo(pet.xp).lvl);
     return pet;
   };
   // Hall of Fame: every mascot raised to Legend. Bad or unknown entries from old/edited saves are dropped.
@@ -539,7 +539,7 @@
     }));
   }
 
-  // ---------- Buddy: mascot or your own photo, with XP, levels, life stages and leagues ----------
+  // ---------- Buddy: mascot or your own photo, with XP, levels and life stages ----------
   // All the numbers are in progress.js (PathwayProgress.CONFIG).
   const levelInfo = (xp) => P.levelInfo(xp);
   const stageInfo = (lvl) => P.stageInfo(lvl);
@@ -556,7 +556,7 @@
   const usePhoto = () => state.profile.avatar === 'photo' && !!state.profile.photo;
   const buddyName = () => (usePhoto() ? (state.profile.name || 'You') : (MASCOTS[state.mascot] || MASCOTS.sprout).name);
   // Adds (or, for an unticked task, removes) XP. Updates the level, lifetime total and today's XP log,
-  // then celebrates level-ups, new life stages, league promotions and record weeks.
+  // then celebrates level-ups, new life stages and record weeks.
   function addXp(n) {
     if (!n) return;
     const pet = state.pet, k = dayKey();
@@ -575,8 +575,6 @@
     } else if (after > before) {
       setTimeout(() => { confetti(['🎉', '⭐']); happyHop(); toast(`${buddyName()} reached level ${after}! 🎉`); }, 250);
     }
-    const lg = P.leagueIndex(pet.totalXp);
-    if (lg > (pet.league || 0)) { pet.league = lg; setTimeout(() => promote(lg), stageNow > from0(before) ? 2600 : 500); }
     // Record week: beat the best earlier week (only once per week, and only if there was an earlier week).
     const weeks = P.weekTotals(state.xpLog), wk = P.weekKey(k);
     const prevBest = Math.max(0, ...Object.entries(weeks).filter(([w]) => w !== wk).map(([, v]) => v));
@@ -671,15 +669,7 @@
   }
 
 
-  // ----- Leagues -----
-  const LEAGUES = P.CONFIG.leagues;
-  function leagueBadge(l, size = 44) {
-    const id = 'lb' + Math.random().toString(36).slice(2, 8);
-    return `<svg viewBox="0 0 48 52" width="${size}" height="${size * 52 / 48}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${l.c2}"/><stop offset="1" stop-color="${l.c}"/></linearGradient></defs>`
-      + `<path d="M24 2 L44 10 V26 C44 40 34 47 24 50 C14 47 4 40 4 26 V10 Z" fill="url(#${id})" stroke="#2b2730" stroke-width="2.4" stroke-linejoin="round"/>`
-      + `<path d="M24 7 L39 13 V26 C39 36 32 42 24 44.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>`
-      + `<text x="24" y="33" text-anchor="middle" font-size="18">${l.e}</text></svg>`;
-  }
+  // ----- Records: weekly XP, best weeks and stats -----
   const fmtXp = (n) => Math.round(n).toLocaleString();
   function weekStats() {
     const weeks = P.weekTotals(state.xpLog);
@@ -687,54 +677,17 @@
     const prev = addDays(wk, -7);
     return { weeks, wk, thisWeek: weeks[wk] || 0, lastWeek: weeks[prev] || 0 };
   }
-  function renderLeague() {
-    const card = $('leagueCard');
-    if (!card) return;
-    const L = P.leagueInfo(state.pet.totalXp || 0);
-    const { thisWeek, lastWeek } = weekStats();
-    const diff = lastWeek ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null;
-    $('lgBadge').innerHTML = leagueBadge(L.league, 44);
-    $('lgName').textContent = `${L.league.name} league`;
-    $('lgFill').style.width = `${L.pct * 100}%`;
-    $('lgFill').style.background = `linear-gradient(90deg, ${L.league.c2}, ${L.league.c})`;
-    $('lgNext').textContent = L.next ? `${fmtXp(L.toNext)} XP to ${L.next.name} ${L.next.e}` : 'Top league! 💎';
-    $('lgWeek').textContent = `This week: ${fmtXp(thisWeek)} XP` + (diff === null ? '' : ` ${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}%`);
-    $('lgWeek').className = 'lg-week ' + (diff === null ? '' : diff >= 0 ? 'up' : 'down');
-  }
-  function promote(i) {
-    const l = LEAGUES[i];
-    $('promoBadge').innerHTML = leagueBadge(l, 120);
-    $('promoTitle').textContent = `${l.name} league!`;
-    $('promoText').textContent = `${buddyName()} is cheering! You climbed to ${l.name} ${l.e} with ${fmtXp(state.pet.totalXp)} lifetime XP.`;
-    if (usePhoto()) $('promoArt').replaceChildren();
-    else { const pm = Motion.create($('promoArt')); pm.setArt(mascotSvg(state.mascot, 'done'), `promo-${state.mascot}-${curStage().i}`); pm.setLoop('party'); }
-    $('promo').style.setProperty('--lc', l.c);
-    $('promo').hidden = false;
-    confetti(['🎉', l.e, '⭐']);
-    setTimeout(() => confetti([l.e, '✨']), 900);
-  }
-  $('promoClose').addEventListener('click', () => { $('promo').hidden = true; });
-
   function weekLabel(wk) {
     const a = parseKey(wk), b = parseKey(addDays(wk, 6));
     const f = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     return `${f(a)} – ${f(b)}`;
   }
-  function openLeaderboard() {
+  function openRecords() {
     const total = state.pet.totalXp || 0;
-    const L = P.leagueInfo(total);
-    const ladder = el('div', 'ladder');
-    [...LEAGUES].map((l, i) => ({ l, i })).reverse().forEach(({ l, i }) => {
-      const row = el('div', 'rung' + (i === L.i ? ' me' : i > L.i ? ' locked' : ' done'));
-      row.style.setProperty('--lc', l.c);
-      const b = el('span', 'rung-badge'); b.innerHTML = leagueBadge(l, 34);
-      const info = el('span', 'rung-info');
-      info.append(el('b', '', l.name), el('small', '', i > L.i ? `🔒 ${fmtXp(l.min - total)} XP to go` : i === L.i ? `You · ${fmtXp(total)} XP` : `✓ reached · ${fmtXp(l.min)} XP`));
-      row.append(b, info);
-      if (i === L.i) row.append(el('span', 'rung-you', 'YOU'));
-      ladder.append(row);
-    });
-    const { weeks, wk } = weekStats();
+    const { weeks, wk, thisWeek, lastWeek } = weekStats();
+    const diff = lastWeek ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null;
+    const compare = el('p', 'rec-week' + (diff === null ? '' : diff >= 0 ? ' up' : ' down'),
+      `This week: ${fmtXp(thisWeek)} XP` + (diff === null ? '' : ` ${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs last week (${fmtXp(lastWeek)} XP)`));
     const ranked = Object.entries(weeks).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const list = el('ol', 'best-weeks');
     ranked.slice(0, 10).forEach(([w, v], i) => {
@@ -746,7 +699,7 @@
     const best = ranked[0] ? ranked[0][1] : 0;
     const weekNote = el('p', 'hint', !ranked.length ? 'Earn some XP and your weeks show up here.'
       : myRank === 0 ? '🔥 This is your best week ever. Keep it going!'
-        : `This week: ${fmtXp(weeks[wk] || 0)} XP. ${fmtXp(best - (weeks[wk] || 0) + 1)} more XP beats your record.`);
+        : `${fmtXp(best - (weeks[wk] || 0) + 1)} more XP beats your record.`);
     const lvl = levelInfo(state.pet.xp).lvl;
     const daysActive = new Set([...Object.keys(state.xpLog).filter((k) => state.xpLog[k] > 0), ...Object.keys(state.days).filter((k) => dayHasStuff(state.days[k]))]).size;
     const stat = (big, small) => { const d = el('div'); d.append(el('b', '', big), el('small', '', small)); return d; };
@@ -754,11 +707,9 @@
     stats.append(stat(fmtXp(total), 'lifetime XP'), stat(`Lv ${lvl}`, stageInfo(lvl).label), stat(`🔥 ${currentStreak()}`, 'current streak'),
       stat(`${state.pet.bestStreak || 0}`, 'longest streak'), stat(fmtXp(best), 'best week'), stat(String(daysActive), 'days active'));
     const sec = (title, ...kids) => { const c = el('section', 'card'); c.append(el('h3', '', title), ...kids); return c; };
-    window.PathwayApp.openX('leagues & records', sec('🏆 your league ladder', el('p', 'hint', 'Climb by earning XP. It’s just you, beating your own record.'), ladder),
-      sec('📅 my best weeks', weekNote, list), sec('📊 stats', stats), sec('👑 hall of fame', hallShelf()));
+    window.PathwayApp.openX('records', sec('📅 my best weeks', compare, weekNote, list), sec('📊 stats', stats), sec('👑 hall of fame', hallShelf()));
   }
-  $('leagueCard').addEventListener('click', openLeaderboard);
-  $('leaguesBtn').addEventListener('click', openLeaderboard);
+  $('recordsBtn').addEventListener('click', openRecords);
 
   // ----- Life journey: all 9 stages for the chosen mascot -----
   function openJourney() {
@@ -782,7 +733,7 @@
 
   // ----- Reset journey + Hall of Fame -----
   // Reset starts a NEW mascot at Baby (Level 1, 0 journey XP). Only state.pet.xp, the level and the life stage reset.
-  // Lifetime XP (totalXp), league, weekly records, streaks, hearts and everything else stay exactly as they are.
+  // Lifetime XP (totalXp), weekly records, streaks, hearts and everything else stay exactly as they are.
   const LEGEND_LVL = P.CONFIG.stages[P.CONFIG.stages.length - 1].min;
   const nameOf = (id) => (MASCOTS[id] || MASCOTS.sprout).name;
   const fmtDate = (k) => parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -815,8 +766,8 @@
     const art = el('div', 'reset-art');
     if (!usePhoto()) { const rm = Motion.create(art); rm.setArt(mascotSvg(state.mascot, legend ? 'done' : 'happy')); rm.setLoop(legend ? 'party' : 'idle'); }
     const msg = legend
-      ? el('p', 'reset-msg', `${who} is a Legend! 👑 Send ${who} to the Hall of Fame and raise a new mascot from Baby? Your league, lifetime XP and streaks stay.`)
-      : el('p', 'reset-msg', `Start over from Baby? ${who}’s growth (Lv ${lvl} ${st.label}) will be lost. Your league, lifetime XP and streaks stay.`);
+      ? el('p', 'reset-msg', `${who} is a Legend! 👑 Send ${who} to the Hall of Fame and raise a new mascot from Baby? Your lifetime XP, records and streaks stay.`)
+      : el('p', 'reset-msg', `Start over from Baby? ${who}’s growth (Lv ${lvl} ${st.label}) will be lost. Your lifetime XP, records and streaks stay.`);
     const go = el('button', legend ? 'pill-btn reset-go' : 'danger-btn reset-go', legend ? `👑 Send ${who} to the Hall of Fame` : 'Start over');
     go.type = 'button';
     go.addEventListener('click', () => pickNewBaby(legend));
@@ -845,7 +796,7 @@
     if (legend && lvl >= LEGEND_LVL) {
       state.hallOfFame = [...(state.hallOfFame || []), { mascotId: oldId, graduatedOn: today, daysTaken: Math.max(0, daysBetween(pet.journeyStart || today, today)), finalLevel: lvl, generation: pet.generation || 1 }];
     }
-    // Only the journey resets. totalXp, league, streaks, hearts, records: untouched.
+    // Only the journey resets. totalXp, streaks, hearts, records: untouched.
     pet.xp = 0; pet.lastStage = 0;
     pet.generation = (pet.generation || 1) + 1;
     pet.journeyStart = today;
@@ -897,7 +848,7 @@
     if (!isAdmin()) return;
     const pet = state.pet, target = P.xpToStart(LEGEND_LVL);
     const from = pet.lastStage || 0;
-    if (pet.xp < target) pet.xp = target; // journey XP only: lifetime XP and league are not touched
+    if (pet.xp < target) pet.xp = target; // journey XP only: lifetime XP is not touched
     pet.lastStage = 8;
     save(); closeSheet();
     if (from < 8) setTimeout(() => evolve(from, 8), 300); else renderToday();
@@ -1010,7 +961,6 @@
     $('mascotLine').textContent = lastLine.replace('{left}', left) + sadLine;
     $('barFill').style.width = total ? `${(done / total) * 100}%` : '0';
     drawAvatar($('logoAv'), mood === 'sleepy' ? 'sleepy' : 'happy');
-    renderLeague();
     scheduleNotify();
   }
 
@@ -1128,7 +1078,6 @@
       const lvl = levelInfo(state.pet.xp).lvl, st = stageInfo(lvl);
       const hearts = Math.ceil(state.pet.happy / 20);
       const names = !!state.notifyNames;
-      const L = P.leagueInfo(state.pet.totalXp || 0);
       const streak = currentStreak();
       const enabled = !!state.notify && Notification.permission === 'granted';
       const snap = {
@@ -1136,7 +1085,6 @@
         mascotId: state.mascot, name: usePhoto() ? (state.profile.name || 'You') : m.name, lvl, stage: st.label,
         label: `${usePhoto() ? (state.profile.name || 'You') : m.name} · Lv ${lvl} ${st.label}`,
         hearts: '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts),
-        league: L.next ? `${L.league.e} ${L.league.name}, ${fmtXp(L.toNext)} XP to ${L.next.name}` : `${L.league.e} ${L.league.name}`,
         streak: streak >= 2 ? `🔥 ${streak}-day streak` : '',
         icon: usePhoto() ? '' : await mascotPng(buddyMood() === 'sleepy' ? 'sleepy' : 'happy'),
         tasks: state.tasks.map((t) => ({ id: t.id, text: names ? t.text : '', type: t.type, done: !!t.done }))
@@ -2230,7 +2178,7 @@
       b.append(art, el('span', 'nm', m.name));
       b.addEventListener('click', () => {
         const changed = state.mascot !== id;
-        // Only the look changes. XP, level, life stage and league belong to you and stay exactly the same.
+        // Only the look changes. XP, level and life stage belong to you and stay exactly the same.
         state.mascot = id; state.profile.avatar = 'mascot';
         save(); lastLine = ''; renderToday(); tapHop(); syncIcon(); onPick();
         if (changed) toast(`${m.name} is your buddy, logo and app icon now. The home screen icon can take up to a day to change.`);
@@ -2432,7 +2380,7 @@
         profile: { ...freshProfile(), gender: ['girl', 'boy'].includes(prof.gender) ? prof.gender : state.profile.gender, name: typeof prof.name === 'string' ? prof.name.slice(0, 24) : '' },
         pet: data.pet && Number.isFinite(data.pet.xp) ? migratePet({
           xp: Math.max(0, data.pet.xp), happy: clamp(Number(data.pet.happy) || 70), bonusDay: String(data.pet.bonusDay || ''),
-          ...(data.pet.xpVersion === 2 ? { xpVersion: 2, totalXp: Math.max(0, +data.pet.totalXp || 0), league: Math.max(0, Math.min(9, +data.pet.league || 0)),
+          ...(data.pet.xpVersion === 2 || data.pet.xpVersion === 3 ? { xpVersion: data.pet.xpVersion, totalXp: Math.max(0, +data.pet.totalXp || 0),
             streak: Math.max(0, +data.pet.streak || 0), bestStreak: Math.max(0, +data.pet.bestStreak || 0), lastActive: dk(data.pet.lastActive) ? data.pet.lastActive : '',
             lastStage: Math.max(0, Math.min(8, +data.pet.lastStage || 0)), generation: Math.max(1, +data.pet.generation || 1),
             journeyStart: dk(data.pet.journeyStart) ? data.pet.journeyStart : dayKey() } : {})
@@ -2607,7 +2555,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '19';
+  const APP_VERSION = '20';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;

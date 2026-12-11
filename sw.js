@@ -1,14 +1,14 @@
 // Offline helper: keeps a copy of the app's own files on the phone so it opens without internet.
 // It never sends your journal anywhere. It only stores this app's code files, one tiny note saying
 // which mascot you picked (so the home screen icon can match it), and the progress-notification snapshot.
-const VERSION = '19';
+const VERSION = '20';
 const CACHE = 'pathway-v' + VERSION;
 const SETTINGS = 'pathway-settings';
 // The app used to be called Lore. These two old names are only used to move and clean up what older versions saved.
 const OLD_SETTINGS = 'lore-settings';
 const OLD_PREFIXES = ['dayzy-', 'folio-', 'lore-'];
 // Every file sits in the same folder (no sub-folders), so an upload can't put a file in the wrong place.
-const FILES = ['./', 'index.html', 'style.css?v=19', 'app.js?v=19', 'progress.js?v=19', 'art.js?v=19', 'motion.js?v=19', 'mascots.js?v=19', 'vault.js?v=19', 'create.js?v=19', 'config.js?v=19', 'auth.js?v=19', 'move.js?v=19', 'firebase-app-compat.js?v=19', 'firebase-auth-compat.js?v=19',
+const FILES = ['./', 'index.html', 'style.css?v=20', 'app.js?v=20', 'progress.js?v=20', 'art.js?v=20', 'motion.js?v=20', 'mascots.js?v=20', 'vault.js?v=20', 'create.js?v=20', 'config.js?v=20', 'auth.js?v=20', 'move.js?v=20', 'firebase-app-compat.js?v=20', 'firebase-auth-compat.js?v=20',
   'manifest.json', 'pathway-192.png', 'pathway-512.png', 'pathway-maskable.png', 'pathway-180.png', 'badge.png'];
 const MASCOTS = ['sprout', 'iris', 'momo', 'potato', 'penguin', 'sloth', 'ghost', 'cloud', 'moon', 'dragon', 'frog', 'plant'];
 
@@ -123,10 +123,10 @@ async function showProgress(pop = false) {
   const dots = total <= 10 ? '●'.repeat(done) + '○'.repeat(left) : `${Math.round((done / total) * 100)}%`;
 
   const hour = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  // Title: "Pip · Lv 12 Tween — 3 tasks to go". Body: dots, hearts, league, streak (short, for the notification bar).
+  // Title: "Pip · Lv 12 Tween — 3 tasks to go". Body: dots, hearts, streak (short, for the notification bar).
   const who = s.label || `${s.name} · Lv ${s.lvl} ${s.stage}`;
   const title = (pop ? `${hour} · ` : '') + `${who} — ` + (left ? `${left} task${left > 1 ? 's' : ''} to go` : 'all done today! 🎉');
-  let body = [`${dots} ${done}/${total}`, s.hearts, s.league, s.streak].filter(Boolean).join(' · ');
+  let body = [`${dots} ${done}/${total}`, s.hearts, s.streak].filter(Boolean).join(' · ');
   if (s.names && next && next.text) body += `\nNext: ${next.text}`;
   const actions = next
     ? [{ action: 'tick', title: s.names && next.text ? '✓ Done' : '✓ Tick next task' }, { action: 'hide', title: 'Turn off' }]
