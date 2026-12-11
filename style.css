@@ -825,7 +825,7 @@ body.app-locked .tabbar { display: none; }
 .gate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; overflow-y: auto;
   background: radial-gradient(circle at 20% 0%, var(--bg2), transparent 55%), var(--bg); }
 body.gated { overflow: hidden; }
-body.gated > :not(.gate):not(.toast):not(#confetti):not(.move-screen) { visibility: hidden; }
+body.gated > :not(.gate):not(.toast):not(#confetti) { visibility: hidden; }
 .gate-card { width: 100%; max-width: 400px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 26px 20px; box-shadow: var(--shadow); }
 .gate-logo img { border-radius: 20px; box-shadow: var(--shadow); }
 .gate-card h1 { font-size: 1.5rem; margin: 12px 0 6px; }
@@ -841,9 +841,6 @@ body.gated > :not(.gate):not(.toast):not(#confetti):not(.move-screen) { visibili
 .access-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .access-info b { overflow-wrap: anywhere; font-size: .9rem; }
 .access-info small { color: var(--muted); font-size: .75rem; }
-.move-card { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent-soft) 70%, var(--card)); }
-.move-card .row { flex-wrap: wrap; gap: 8px; }
-.move-screen { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: var(--bg); }
 
 /* ================= Mascot motion: style F "Cozy mix" (see motion.js) =================
    Calm floaty idle + sleep (style B), smaller springy style-A hops. Only transform and opacity move. */

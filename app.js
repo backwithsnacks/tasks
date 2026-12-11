@@ -238,7 +238,7 @@
       },
       async clearAll() { this.forget(); const old = await openOld(); if (old) await runOn(old, 'readwrite', (s) => s.clear()).catch(() => {}); await run('readwrite', (s) => s.clear()); },
       forget() { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear(); },
-      // Every saved photo/video as { id, blob } (for moving to the new link and full backups).
+      // Every saved photo/video as { id, blob } (for full backups).
       async allFiles() {
         await moveOld();
         const out = [];
@@ -897,7 +897,6 @@
     renderMascot();
     renderLive();
     if (typeof renderNotifAsk === 'function') renderNotifAsk();
-    try { renderMoveCard(); } catch (e) { /* not ready yet during start-up */ }
   }
 
   // Live tracker line at the top of Today: progress, next task and time until reset.
@@ -2409,21 +2408,7 @@
   }
 
   // Little helpers create.js uses (diary covers, junk journal, monthly magazine).
-  // ================= MOVING TO THE NEW LINK =================
-  // Pathway now lives at NEW_HOME. On the old link, a card offers to copy everything (journal, tasks, period
-  // tracker, photos, videos) to the new link in one tap (received by move.js there), or to download it all.
-  const NEW_HOME = 'https://pathway-6303d.web.app';
-  const onOldLink = location.hostname === 'backwithsnacks.github.io';
-  function renderMoveCard() {
-    const show = onOldLink && booted;
-    $('moveCard').hidden = !show;
-    if (!show) return;
-    const moved = !!prefs().movedAt;
-    $('moveTitle').textContent = moved ? '✓ Your data is on the new link' : '📦 Pathway has a new home';
-    $('moveText').textContent = moved ? 'Use the new link from now on and add it to your Home Screen. This old link will stop working soon.'
-      : 'Move your journal, tasks, period tracker, photos and videos to the new link in one tap. Nothing is deleted here.';
-    $('moveBtn').textContent = moved ? 'Move again' : '📦 Move my data now';
-  }
+  // ================= FULL BACKUP (with photos and videos) =================
   const dataUrlToBlob = (u) => {
     const [head, b64] = u.split(',');
     const bin = atob(b64); const a = new Uint8Array(bin.length);
@@ -2431,31 +2416,7 @@
     return new Blob([a], { type: (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream' });
   };
   const fileToDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
-  async function moveNow() {
-    flushText(); save();
-    const files = await media.allFiles().catch(() => []);
-    const payload = { kind: 'pathway-move', v: 1, data: localStorage.getItem(KEY), prefs: localStorage.getItem(PREFS_KEY), media: files };
-    const w = window.open(`${NEW_HOME}/?receive=1`, '_blank');
-    if (!w) { toast('Your browser blocked the new tab. Allow pop-ups, or use “Download everything” instead.'); return; }
-    toast('Opening the new link… keep both tabs open.');
-    let sent = false;
-    const done = setTimeout(() => { window.removeEventListener('message', onMsg); if (!sent) toast('The new link didn’t answer. Try again, or use “Download everything”.'); }, 90000);
-    function onMsg(e) {
-      if (e.origin !== NEW_HOME || !e.data) return;
-      if (e.data.type === 'pathway-ready' && !sent) { sent = true; w.postMessage(payload, NEW_HOME); }
-      if (e.data.type === 'pathway-done') {
-        clearTimeout(done); window.removeEventListener('message', onMsg);
-        try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), movedAt: Date.now() })); } catch (err) { /* ignore */ }
-        renderMoveCard(); confetti(['📦', '✨']); toast(`✓ Moved! ${e.data.files || 0} photos/videos included. Use the new link from now on.`);
-      }
-      if (e.data.type === 'pathway-failed' || e.data.type === 'pathway-cancelled') {
-        clearTimeout(done); window.removeEventListener('message', onMsg);
-        toast(e.data.type === 'pathway-failed' ? 'Moving didn’t work. Nothing was changed. Try “Download everything” instead.' : 'Moving was cancelled. Nothing was changed.');
-      }
-    }
-    window.addEventListener('message', onMsg);
-  }
-  // A full backup file with photos and videos inside (for moving by hand, or keeping a copy).
+  // A full backup file with photos and videos inside (to keep a copy, or to move to another phone).
   async function downloadEverything() {
     flushText(); save();
     toast('Preparing your file… this can take a moment with videos.');
@@ -2468,7 +2429,7 @@
       a.href = URL.createObjectURL(blob); a.download = `pathway-everything-${dayKey()}.json`;
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast(`Saved, with ${files.length} photos/videos. Open the new link → Settings → Restore, and pick this file.`);
+      toast(`Saved, with ${files.length} photos/videos. To bring it back: Settings → Restore, and pick this file.`);
     } catch (e) { toast('Couldn’t make the file. Your phone may be low on space.'); }
   }
   async function restoreFull(data) {
@@ -2485,8 +2446,6 @@
     rollover(); save(); lastLine = ''; media.forget(); applyTheme(); applyProfile(); renderToday(); renderPicker(); renderBirthday(); syncIcon();
     toast('Everything restored ✓');
   }
-  $('moveBtn').addEventListener('click', moveNow);
-  $('moveDownloadBtn').addEventListener('click', downloadEverything);
   $('everythingBtn').addEventListener('click', downloadEverything);
 
   window.PathwayApp = {
@@ -2529,8 +2488,7 @@
   $('xSheetClose').addEventListener('click', closeSheet);
 
   applyTheme();
-  if (window.PathwayMoving) { /* move.js is receiving data from the old link: don't start the app */ }
-  else if (LockRemoval.pending) showLocked(true); // old lock users: unlock once, then the lock is removed
+  if (LockRemoval.pending) showLocked(true); // old lock users: unlock once, then the lock is removed
   else {
     state = load(); booted = true; showLocked(false); rollover(); save(); applyTheme(); applyProfile();
     if (!prefs().onboarded) startOnboarding();
@@ -2555,7 +2513,7 @@
   }
 
   // ================= INSTALL AS AN APP (PWA) =================
-  const APP_VERSION = '20';
+  const APP_VERSION = '21';
   $('appVersion').textContent = APP_VERSION;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;

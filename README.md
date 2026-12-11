@@ -42,6 +42,8 @@ Girls get the **Cycle** (period tracker) tab. Boys don’t see it. Anyone can sw
 
 Long-press the app icon for “Add a daily task” / “Add a to-do” shortcuts.
 
-## Try it
-With GitHub Pages turned on, open `…/journal/` on your phone, then Add to Home Screen.
-Camera recording and notifications need https (GitHub Pages is). On iPhone, notifications only work after adding the app to the Home Screen.
+## Live link and updates
+- The app lives at **https://pathway-6303d.web.app** (Firebase Hosting). Open it on your phone, then Add to Home Screen.
+- Every push to `main` puts it live automatically: `.github/workflows/firebase-hosting.yml` deploys with the repository secret `FIREBASE_SERVICE_ACCOUNT`. Bump `VERSION` in `sw.js` and the `?v=` numbers when files change, so phones pick up the update.
+- The old address (backwithsnacks.github.io/tasks) is a separate tiny public repo that only redirects here.
+- Camera recording and notifications need https (Firebase Hosting is). On iPhone, notifications only work after adding the app to the Home Screen.
