@@ -246,7 +246,8 @@
       else if (mood === 'droopy') out += `<path d="M${x - 4 * k} ${eyeY - 0.5 * k} h${8 * k} a${4 * k} ${3.6 * k} 0 0 1 -${8 * k} 0 Z" fill="${eyeFill()}"/>`;
       else {
         const r = mood === 'sad' ? 3.2 : 3.6;
-        out += `<ellipse cx="${x}" cy="${eyeY}" rx="${r * k}" ry="${(r + 0.8) * k}" fill="${eyeFill()}"/><circle cx="${x + 1.2 * k}" cy="${eyeY - 1.6 * k}" r="${1.3 * k}" fill="#fff"/><circle cx="${x - 1.1 * k}" cy="${eyeY + 1.6 * k}" r="${0.55 * k}" fill="#fff" opacity=".7"/>`;
+        // class "m-eye" lets motion.js blink the open eyes (no visual change)
+        out += `<g class="m-eye"><ellipse cx="${x}" cy="${eyeY}" rx="${r * k}" ry="${(r + 0.8) * k}" fill="${eyeFill()}"/><circle cx="${x + 1.2 * k}" cy="${eyeY - 1.6 * k}" r="${1.3 * k}" fill="#fff"/><circle cx="${x - 1.1 * k}" cy="${eyeY + 1.6 * k}" r="${0.55 * k}" fill="#fff" opacity=".7"/></g>`;
       }
     });
     if (mood === 'sad') out += `<path d="M${ex[0] - 5 * k} ${eyeY - 7 * k} l${7 * k} ${2.5 * k} M${ex[1] + 5 * k} ${eyeY - 7 * k} l-${7 * k} ${2.5 * k}" stroke="${SOFT}" stroke-width="2" stroke-linecap="round" opacity=".85"/>`
@@ -349,13 +350,15 @@
     } else if (mood === 'done') {
       aura = `<defs><radialGradient id="au${n}"><stop offset="0" stop-color="#a6efc0" stop-opacity=".6"/><stop offset=".6" stop-color="#8be3a9" stop-opacity=".25"/><stop offset="1" stop-color="#8be3a9" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="66" r="54" fill="url(#au${n})"/>`;
     }
-    const zzz = mood === 'sleepy' ? `<text x="88" y="30" font-family="ui-rounded,'SF Pro Rounded',system-ui,sans-serif" font-weight="800" font-size="13" fill="#8c9ce6" opacity=".9">z<tspan font-size="10" dy="-6">z</tspan><tspan font-size="8" dy="-5">z</tspan></text>` : '';
+    const zzz = mood === 'sleepy' ? `<text class="m-zzz" x="88" y="30" font-family="ui-rounded,'SF Pro Rounded',system-ui,sans-serif" font-weight="800" font-size="13" fill="#8c9ce6" opacity=".9">z<tspan font-size="10" dy="-6">z</tspan><tspan font-size="8" dy="-5">z</tspan></text>` : '';
     const tilt = mood === 'droopy' ? 'rotate(-5 60 108)' : '';
     // Depth: one soft drop shadow for the whole character, plus a soft oval ground shadow under the feet.
     const fx = `<defs>${defs}<filter id="ds${n}" x="-15%" y="-15%" width="130%" height="140%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="1.8" stdDeviation="1.6" flood-color="#000" flood-opacity=".2"/></filter>`
       + `<radialGradient id="gs${n}"><stop offset="0" stop-color="#000" stop-opacity=".24"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`;
     return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">${fx}${aura}<g transform="${tilt} translate(60 110) scale(${scale}) translate(-60 -110)">`
-      + `<ellipse cx="60" cy="110" rx="32" ry="5" fill="url(#gs${n})"/><g filter="url(#ds${n})">${body}</g></g>${zzz}</svg>`;
+      // m-shadow / m-body: the ground shadow and the character are separate layers, so motion.js can make the
+      // body hop while the shadow stays on the ground and shrinks (no visual change when standing still).
+      + `<ellipse class="m-shadow" cx="60" cy="110" rx="32" ry="5" fill="url(#gs${n})"/><g class="m-body"><g filter="url(#ds${n})">${body}</g></g></g>${zzz}</svg>`;
   }
 
   // Default app icon (before a mascot is picked): a little notebook buddy, in clay.
